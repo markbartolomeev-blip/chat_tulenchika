@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<<!DOCTYPE html>
 <html lang="ru" class="is-loading" data-theme="light">
 <head>
 <meta charset="UTF-8">
@@ -1069,6 +1069,10 @@
     html, .seal, #loader .seal-l, .spinner { animation: none !important; }
     .screen, .lens, .switch::after { transition: none !important; }
   }
+  /* ---------- Страница события ---------- */
+  .event-overlay { position: fixed; inset: 0; z-index: 2000; background: #fff; display: none; }
+  .event-overlay.open { display: block; }
+  .event-overlay iframe { width: 100%; height: 100%; border: 0; display: block; }
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js"></script>
@@ -1271,7 +1275,6 @@
     <div class="settings">
       <div class="setting"><button class="switch" id="themeSwitch" role="switch" aria-checked="false" aria-label="Темная тема"></button><span>Темная тема</span></div>
       <div class="setting"><button class="switch" id="notifSwitch" role="switch" aria-checked="false" aria-label="Уведомления"></button><span>Уведомления</span></div>
-      <div class="setting"><button class="switch on" id="vibeSwitch" role="switch" aria-checked="true" aria-label="Вибрация"></button><span>Вибрация</span></div>
     </div>
 
     <div style="width:100%;margin-top:30px"><button class="btn ghost" id="logoutBtn" type="button">Выйти</button></div>
@@ -1368,8 +1371,6 @@
   </div>
 </div>
 
-<label id="hapLabel" for="hapInput" class="file-hidden"></label>
-<input type="checkbox" id="hapInput" switch class="file-hidden" tabindex="-1" aria-hidden="true">
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -1403,6 +1404,9 @@
   </div>
 </nav>
 
+<div id="eventOverlay" class="event-overlay">
+  <iframe id="eventFrame" title="Событие" allow="fullscreen"></iframe>
+</div>
 <script>
 (function () {
   /* =========================================================
@@ -1517,30 +1521,30 @@
   });
   try { applyTheme(localStorage.getItem(THEME_KEY) === 'dark'); } catch (_) {}
 
-  /* ---------- Вибрация (отдача) ---------- */
-  const VIBE_KEY = 'tyulenchik.vibe';
-  let vibeOn = true;
-  try { vibeOn = localStorage.getItem(VIBE_KEY) !== 'off'; } catch (_) {}
-  function buzz(ms = 12) {
-    if (!vibeOn) return;
-    if (navigator.vibrate) { navigator.vibrate(ms); return; }
-    // iPhone (iOS 18+): переключение скрытого переключателя даёт короткую отдачу
-    const hap = $('hapLabel');
-    if (hap) hap.click();
+
+  /* ---------- Страница события (поверх приложения, без адресной строки) ---------- */
+  function openEventPage() {
+    const ov = $('eventOverlay');
+    if (ov.classList.contains('open')) return;
+    $('eventFrame').src = EVENT_URL;
+    ov.classList.add('open');
+    // Запись в историю: кнопка «назад» (Android и жест в iOS) закроет страницу, а не приложение
+    try { history.pushState({ eventPage: true }, ''); } catch (_) {}
   }
-  const vibeSwitch = $('vibeSwitch');
-  vibeSwitch.classList.toggle('on', vibeOn);
-  vibeSwitch.setAttribute('aria-checked', String(vibeOn));
-  vibeSwitch.addEventListener('click', () => {
-    vibeOn = !vibeOn;
-    try { localStorage.setItem(VIBE_KEY, vibeOn ? 'on' : 'off'); } catch (_) {}
-    vibeSwitch.classList.toggle('on', vibeOn);
-    vibeSwitch.setAttribute('aria-checked', String(vibeOn));
+  function closeEventPage() {
+    const ov = $('eventOverlay');
+    if (!ov.classList.contains('open')) return;
+    ov.classList.remove('open');
+    $('eventFrame').src = 'about:blank';
+  }
+  // Сайт события просит закрыть страницу (кнопка выхода на сайте): проверяем, что сообщение пришло именно из нашего iframe
+  window.addEventListener('message', e => {
+    if (e.source !== $('eventFrame').contentWindow) return;
+    if (!e.data || e.data.type !== 'tulenchik:close') return;
+    if (history.state && history.state.eventPage) history.back();
+    else closeEventPage();
   });
-  // Любое переключение (кроме выключения вибрации) даёт отдачу
-  document.addEventListener('click', e => {
-    if (e.target.closest && e.target.closest('.switch')) buzz();
-  });
+  window.addEventListener('popstate', closeEventPage);
 
   /* ---------- Сеть ---------- */
   async function api(method, path, body, token) {
@@ -1706,9 +1710,13 @@
   }
 
   function setSection(i) {
+    if (i === 0 && currentPhase(new Date()).kind === 'site') {
+      openEventPage();
+      if (!dragging) snapLens();
+      return;
+    }
     if (i === current) return;
     current = i;
-    buzz();
     if (!welcomeGone) {
       welcomeGone = true;
       welcome.remove();
@@ -1765,18 +1773,22 @@
   const dEl = $('d'), hEl = $('h'), mEl = $('m'), sEl = $('s');
   const dateEl = $('eventDate');
 
-  function nextDecemberFirst(now) {
-    let t = new Date(now.getFullYear(), 11, 1, 0, 0, 0);
-    if (t <= now) t = new Date(now.getFullYear() + 1, 11, 1, 0, 0, 0);
-    return t;
+  // Расписание по времени Саратова (UTC+4): таймер -> сайт -> таймер -> (после последнего этапа) сайт
+  const EVENT_URL = 'https://markbartolomeev-blip.github.io/tulenchik-event/';
+  const SCHEDULE = [
+    { kind: 'timer', until: new Date('2026-12-03T00:00:00+04:00'), label: '3 декабря 2026' },
+    { kind: 'site',  until: new Date('2027-01-03T00:00:00+04:00') },
+    { kind: 'timer', until: new Date('2027-02-05T00:00:00+04:00'), label: '5 февраля 2027' },
+  ];
+  function currentPhase(now) {
+    return SCHEDULE.find(ph => now < ph.until) || { kind: 'site' };
   }
-  let target = nextDecemberFirst(new Date());
-  dateEl.textContent = `1 декабря ${target.getFullYear()}`;
 
   function tick() {
     const now = new Date();
-    if (now >= target) target = nextDecemberFirst(now);
-    let diff = Math.max(0, target - now);
+    const ph = currentPhase(now);
+    dateEl.textContent = ph.kind === 'timer' ? ph.label : '';
+    let diff = ph.kind === 'timer' ? Math.max(0, ph.until - now) : 0;
     const days = Math.floor(diff / 86400000); diff -= days * 86400000;
     const hours = Math.floor(diff / 3600000); diff -= hours * 3600000;
     const mins = Math.floor(diff / 60000); diff -= mins * 60000;
@@ -2093,7 +2105,6 @@
     if (top < 10) top = r.bottom + 10;
     picker.style.left = left + 'px';
     picker.style.top = top + 'px';
-    buzz();
   }
 
   function bindPress(el, post) {
@@ -2748,7 +2759,7 @@
   });
 
   /* ---------- Остальные переключатели (визуальные) ---------- */
-  document.querySelectorAll('.settings .switch:not(#themeSwitch):not(#vibeSwitch):not(#notifSwitch)').forEach(sw => {
+  document.querySelectorAll('.settings .switch:not(#themeSwitch):not(#notifSwitch)').forEach(sw => {
     sw.addEventListener('click', () => {
       const on = !sw.classList.contains('on');
       sw.classList.toggle('on', on);
