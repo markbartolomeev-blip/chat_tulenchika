@@ -1,4 +1,4 @@
-<<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ru" class="is-loading" data-theme="light">
 <head>
 <meta charset="UTF-8">
@@ -14,9 +14,9 @@
 <title>Чат Тюленчика</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Rubik:wght@800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
-  /* ---------- Цвета: светлая и тёмная (тёмно-синяя) темы ---------- */
+  /* ---------- Цвета: светлая и тёмная тема ---------- */
   :root {
     --bg-base: #4a92cc;
     --bg-grad: linear-gradient(120deg, #3b86c6, #4f9bd9, #3a7cbc, #5fb0e6, #4288cb, #3d8ac8);
@@ -60,6 +60,24 @@
     --btn-text: #fff;
     --switch-off: rgba(200, 220, 255, .55);
   }
+  /* Уровни тёмной темы: 1 — затемнённый, 2 — глубокий синий (по умолчанию), 3 — полностью чёрный */
+  html[data-theme="dark"][data-dlevel="1"] {
+    --bg-base: #2c6ba8;
+    --bg-grad: linear-gradient(120deg, #2a659f, #2f72ae, #265f98, #3176b4, #2a68a2, #2d6ea9);
+    background-color: #2c6ba8;
+  }
+  html[data-theme="dark"][data-dlevel="3"] {
+    --bg-base: #1b1e23;
+    --bg-grad: linear-gradient(120deg, #2a2e35, #1c1f25, #101215, #262a31, #15181c, #0d0f12);
+    --card-bg: rgba(255, 255, 255, .05);
+    --sheet-bg: rgba(18, 18, 18, .94);
+    --field-bg: rgba(255, 255, 255, .07);
+    --tool-bg: rgba(255, 255, 255, .10);
+    --bubble-bg: linear-gradient(160deg, #1c1c1c 0%, #141414 55%, #0c0c0c 100%);
+    --bubble-glow: rgba(255, 255, 255, .06);
+    background-color: #1b1e23;
+    background-image: var(--bg-grad);
+  }
 
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -86,6 +104,13 @@
       radial-gradient(circle at 30% 28%, rgba(60, 120, 220, .20), transparent 42%),
       radial-gradient(circle at 72% 74%, rgba(5, 15, 40, .45), transparent 48%),
       var(--bg-grad);
+  }
+  html[data-theme="dark"][data-dlevel="1"] {
+    background-color: #2c6ba8;
+  }
+  html[data-theme="dark"][data-dlevel="3"] {
+    background-color: #1b1e23;
+    background-image: var(--bg-grad);
   }
 
   body {
@@ -399,7 +424,7 @@
     -webkit-user-select: none;
     user-select: none;
   }
-  .bubble .text b, .editor b { font-weight: 900; }
+  .bubble .text b, .editor b { font-family: "Rubik", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-weight: 900; -webkit-text-stroke: .5px currentColor; }
   .bubble .text i, .editor i { font-style: italic; }
   .bubble .text u, .editor u { text-decoration: underline; }
   .bubble .text s, .editor s { text-decoration: line-through; }
@@ -428,7 +453,122 @@
     border: 2px solid var(--bubble-line);
   }
   .views { margin-top: 8px; text-align: right; font-size: 12px; font-weight: 800; opacity: .7; }
-  .reactions { display: flex; flex-wrap: wrap; gap: 8px; padding-left: 58px; align-items: center; }
+  .reactions { display: flex; align-items: center; gap: 8px; padding-left: 58px; }
+  .rx-list { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .cm-btn {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    border: 2px solid var(--chip-border);
+    background: var(--chip-bg);
+    color: var(--chip-text);
+    font: 900 15px "Nunito", system-ui, sans-serif;
+    cursor: pointer;
+  }
+  .cm-btn .cm-ic { font-size: 17px; }
+  .picker button.rx-more { font-size: 22px; font-weight: 900; color: #0b3d74; }
+  .rx-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  .rx-grid button { font-size: 30px; line-height: 1; padding: 8px 0; border-radius: 16px; border: 2px solid #fff; background: rgba(255, 255, 255, .18); cursor: pointer; }
+  .rx-grid button.sel { background: rgba(26, 111, 196, .55); box-shadow: inset 0 0 0 2px #fff; }
+  /* Обсуждение объявления */
+  .cm-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(5, 25, 60, .38);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    --cm-bg: #8fcfff;
+  }
+  .cm-overlay[hidden] { display: none; }
+  .cm-overlay { transition: opacity .25s ease; }
+  .cm-overlay.closing { opacity: 0; }
+  .cm-overlay.closing .cm-sheet { transform: translateY(100%); }
+  .cm-overlay.closing .cm-top { opacity: 0; }
+  .cm-top { transition: opacity .25s ease; }
+  html[data-theme="dark"] .cm-overlay { --cm-bg: #15305e; }
+  .cm-top { position: absolute; left: 0; right: 0; top: 0; height: 40%; padding: calc(var(--safe-top) + 16px) 16px 12px; overflow: hidden; }
+  .cm-sheet {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 60%;
+    display: flex;
+    flex-direction: column;
+    padding: 0 16px calc(var(--safe-bottom) + 10px);
+    background: var(--cm-bg);
+    border-radius: 34px 34px 0 0;
+    box-shadow: 0 -10px 30px rgba(5, 30, 70, .3);
+    transition: height .3s ease, border-radius .3s ease, transform .25s ease;
+  }
+  .cm-x {
+    position: absolute;
+    left: 12px;
+    top: calc(var(--safe-top) + 12px);
+    z-index: 2;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 2.5px solid #000;
+    background: #fff;
+    color: #000;
+    font: 900 26px/1 "Nunito", system-ui, sans-serif;
+    cursor: pointer;
+    box-shadow: 0 4px 0 rgba(0, 30, 70, .2);
+  }
+  .cm-x.hidden { display: none; }
+  .cm-sheet.full { height: 100%; border-radius: 0; padding-top: var(--safe-top); }
+  .cm-handle { flex: 0 0 auto; height: 52px; margin: 0 -16px; display: grid; place-items: center; cursor: grab; touch-action: none; user-select: none; }
+  .cm-handle span { width: 56px; height: 8px; border-radius: 6px; background: rgba(255, 255, 255, .9); }
+  .cm-title { flex: 0 0 auto; text-align: center; font-weight: 900; font-size: 19px; margin: 2px 0 8px; text-shadow: 0 3px 0 rgba(0, 40, 90, .25); }
+  .cm-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 4px 2px 8px; scrollbar-width: none; }
+  .cm-list::-webkit-scrollbar { display: none; }
+  .cm-empty { text-align: center; font-weight: 800; opacity: .9; margin-top: 20px; }
+  .cm-row { display: flex; align-items: flex-end; gap: 8px; }
+  .cm-row.own { justify-content: flex-end; }
+  .cm-av { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%; border: 2px solid #fff; background: #dcdcdc center/cover no-repeat; }
+  .cm-bub { max-width: 78%; padding: 10px 14px; border-radius: 22px; background: #fff; color: #0b3d74; border: 2.5px solid #000; box-shadow: 0 4px 0 rgba(0, 30, 70, .15); }
+  .cm-row.own .cm-bub { background: #d6f0ff; }
+  .cm-meta { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 900; border-bottom: 2px dashed rgba(11, 61, 116, .35); padding-bottom: 4px; margin-bottom: 6px; }
+  .cm-text { font-size: 16px; font-weight: 800; line-height: 1.3; white-space: pre-wrap; word-break: break-word; }
+  .cm-img { display: block; max-width: 100%; border-radius: 14px; margin-top: 6px; cursor: zoom-in; }
+  .cm-prev { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+  .cm-prev img { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; border: 2px solid #fff; }
+  .cm-prev button { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; background: rgba(0, 20, 50, .6); color: #fff; font-weight: 900; cursor: pointer; }
+  .cm-prev[hidden] { display: none; }
+  .cm-bar { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding-top: 6px; }
+  .cm-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    font: 800 16px "Nunito", system-ui, sans-serif;
+    padding: 11px 14px;
+    border-radius: 999px;
+    border: 2.5px solid #000;
+    background: #fff;
+    color: #0b3d74;
+    outline: none;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  .cm-attach, .cm-send { flex: 0 0 auto; width: 46px; height: 46px; border-radius: 50%; border: 2.5px solid #000; background: #1a6fc4; color: #fff; font-size: 20px; cursor: pointer; }
+  .cm-send:disabled { opacity: .6; }
+  .cm-attach, .cm-send { border-color: #fff; }
+  .bubble.important { border: 3px solid #e53935; box-shadow: 0 0 0 2px rgba(229, 57, 53, .35), 0 6px 0 rgba(0, 30, 70, .16); }
+  .spin-ic { display: inline-block; animation: spin 1s linear infinite; }
+  .who-row { display: flex; align-items: center; gap: 12px; padding: 8px 4px; font-weight: 900; font-size: 17px; text-align: left; }
+  .who-av { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%; border: 2px solid #fff; background: #dcdcdc center/cover no-repeat; }
+  .who-list { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow-y: auto; margin: 12px 0; }
+  .who-list p { text-align: center; font-weight: 800; opacity: .8; }
+  /* Плавное закрытие окон */
+  @keyframes popOut { to { opacity: 0; transform: scale(.96); } }
+  @keyframes fadeOut { to { opacity: 0; } }
+  .modal.closing, .img-view.closing { animation: fadeOut .22s ease both; }
+  .modal.closing .sheet { animation: popOut .22s ease both; }
+  .img-view.closing { animation: fadeOut .22s ease both; }
   .rx {
     display: inline-flex;
     align-items: center;
@@ -624,6 +764,7 @@
     font-weight: 900;
     cursor: pointer;
   }
+  .fmt-hint { margin-top: 10px; font-size: 13px; font-weight: 800; line-height: 1.3; text-align: center; opacity: .6; }
   .opts-line { margin-top: 10px; font-size: 13px; font-weight: 800; opacity: .9; text-align: center; min-height: 18px; }
 
   /* Кастомизация */
@@ -861,12 +1002,83 @@
   }
   .photo.empty::before { width: 40%; height: 40%; border-radius: 50%; top: 14%; }
   .photo.empty::after  { width: 70%; height: 38%; border-radius: 50% 50% 0 0; bottom: -8%; }
-  .p-name { font-size: clamp(24px, 7.5vw, 30px); font-weight: 900; margin-top: 16px; line-height: 1.1; }
-  .app-line { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; font-size: clamp(18px, 5.5vw, 22px); font-weight: 900; }
-  .app-ico { width: 30px; height: 30px; object-fit: contain; }
-  .app-cap { font-size: 13px; font-weight: 800; opacity: .85; margin-top: 2px; }
-  .p-row { font-size: 17px; font-weight: 800; margin-top: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
-  .p-row b { font-weight: 900; }
+
+  /* Профиль: аватар слева, имя и TulenID справа */
+  .pv { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 6px; }
+  #photo { cursor: default; }
+  .pv .photo { width: clamp(120px, 34vw, 150px); height: clamp(120px, 34vw, 150px); margin: 0; flex: 0 0 auto; box-shadow: none; }
+  .pv-info { min-width: 0; flex: 1 1 auto; text-align: left; }
+  .pv-name {
+    font-size: clamp(34px, 10vw, 46px);
+    font-weight: 900;
+    line-height: 1;
+    text-shadow: 0 3px 0 rgba(0, 40, 90, .25);
+    overflow-wrap: anywhere;
+  }
+  .pv-tid { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: clamp(20px, 6vw, 28px); font-weight: 900; min-width: 0; }
+  .pv-tid img { width: 30px; height: 30px; object-fit: contain; flex: 0 0 auto; }
+  .pv-tid span { min-width: 0; overflow-wrap: anywhere; }
+  .pv-cap { font-size: 15px; font-weight: 800; opacity: .7; margin: 0 0 4px 36px; }
+  .pv-tg { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: clamp(17px, 5vw, 22px); font-weight: 900; min-width: 0; }
+  .pv-tg img { width: 34px; height: 34px; object-fit: contain; border-radius: 50%; flex: 0 0 auto; }
+  .pv-tg span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pv-tg .qbtn { flex: 0 0 auto; }
+
+  /* Описание профиля */
+  .bio-box {
+    width: 100%;
+    margin-top: 18px;
+    padding: 14px 18px 22px;
+    border-radius: 34px;
+    border: 5px solid rgba(255, 255, 255, .55);
+    background: rgba(255, 255, 255, .08);
+    text-align: center;
+  }
+  .bio-title { font-size: 16px; font-weight: 900; opacity: .75; margin-bottom: 8px; }
+  .bio-text {
+    font-size: clamp(20px, 6vw, 27px);
+    font-weight: 900;
+    line-height: 1.22;
+    white-space: pre-wrap;
+    word-break: break-word;
+    min-height: 34px;
+  }
+  .bio-input {
+    width: 100%;
+    min-height: 120px;
+    resize: vertical;
+    padding: 12px 14px;
+    border-radius: 16px;
+    border: 2.5px dashed rgba(255, 255, 255, .85);
+    background: var(--field-bg);
+    color: #fff;
+    font: 800 17px "Nunito", system-ui, sans-serif;
+    outline: none;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  .bio-input::placeholder { color: rgba(255, 255, 255, .7); }
+  .bio-count { text-align: right; font-size: 13px; font-weight: 800; opacity: .85; margin-top: 4px; }
+
+  /* Большая кнопка «Настроить профиль» и «Оформление» */
+  .prof-btn {
+    width: 100%;
+    margin-top: 22px;
+    padding: 14px 12px;
+    border-radius: 24px;
+    border: 4px solid #fff;
+    background: #27a4e8;
+    color: #fff;
+    font: 900 clamp(18px, 5.5vw, 22px) "Nunito", system-ui, sans-serif;
+    cursor: pointer;
+    box-shadow: 0 6px 0 rgba(0, 40, 90, .25);
+    text-transform: uppercase;
+  }
+  .prof-btn:active { transform: translateY(2px); }
+  .prof-btn:disabled { opacity: .6; cursor: default; }
+  #promoBtn[hidden] { display: none !important; }
+  #styleBtn { white-space: nowrap; text-transform: none; font-size: clamp(15px, 4.4vw, 19px); }
+  .soon { text-align: center; font-size: 14px; font-weight: 800; opacity: .85; margin-top: 6px; }
 
   .settings { margin-top: 30px; display: grid; grid-template-columns: auto auto; column-gap: 22px; row-gap: 26px; align-items: center; justify-content: center; }
   .setting { display: contents; }
@@ -896,11 +1108,76 @@
   .switch.on { background: #4f74d9; }
   .switch.on::after { transform: translateX(calc(clamp(92px, 28vw, 110px) - 64px)); }
 
+  /* Слайдер уровня тёмной темы: три шага без промежуточных положений */
+  .dlevel { grid-column: 1 / -1; width: 100%; margin-top: -8px; }
+  .dlevel { position: relative; }
+  .dlevel input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 40px;
+    background: transparent;
+    margin: 0;
+  }
+  .dlevel-tick {
+    position: absolute;
+    top: 20px;
+    width: 4px;
+    height: 22px;
+    border-radius: 2px;
+    background: #fff;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 0;
+  }
+  .dlevel input[type="range"]::-webkit-slider-runnable-track {
+    height: 8px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, .35);
+    box-shadow: inset 0 1px 3px rgba(0, 30, 70, .25);
+  }
+  .dlevel input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: #fff;
+    border: 3px solid #4f74d9;
+    margin-top: -13px;
+    box-shadow: 0 3px 8px rgba(0, 20, 50, .3);
+  }
+  .dlevel input[type="range"]::-moz-range-track {
+    height: 8px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, .35);
+  }
+  .dlevel input[type="range"]::-moz-range-thumb {
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
+    background: #fff;
+    border: 3px solid #4f74d9;
+  }
+  .dlevel-labels {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    margin-top: 6px;
+    font-size: 13px;
+    font-weight: 900;
+    text-align: center;
+  }
+  .dlevel-labels span { flex: 1 1 0; }
+  .dlevel-labels span:first-child { text-align: left; }
+  .dlevel-labels span:last-child { text-align: right; }
+
   /* ---------- Шкала (liquid glass) ---------- */
-  /* Привязана к реальной высоте экрана (--app-h), поэтому висит внизу и в режиме приложения */
   .dock {
     position: fixed;
     left: 50%;
+    /* Привязана к реальной высоте экрана (--app-h), а не к нижнему краю окна браузера */
     top: calc(var(--app-h, 100dvh) - var(--dock-height) - var(--safe-bottom) - 12px);
     transform: translateX(-50%);
     width: min(92vw, 440px);
@@ -1005,6 +1282,7 @@
     padding: 0 2px;
   }
   .tab.active .label { text-shadow: 0 1px 2px rgba(0, 60, 130, .45); }
+
   /* Красный «!» над иконкой доски, пока есть непросмотренные объявления */
   .badge {
     position: absolute;
@@ -1043,6 +1321,49 @@
     animation: pop .25s ease both;
   }
 
+  .avatar { cursor: pointer; }
+  .pv-bal { margin-top: 8px; font-size: 18px; font-weight: 900; text-align: center; }
+  .pull-hint {
+    position: fixed;
+    left: 50%;
+    top: calc(var(--safe-top) + 80px);
+    transform: translateX(-50%);
+    z-index: 26;
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: rgba(26, 111, 196, .92);
+    border: 2px solid #fff;
+    color: #fff;
+    font: 900 14px "Nunito", system-ui, sans-serif;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .post-img { cursor: zoom-in; }
+  .wait-bar { margin: 14px auto 0; width: 100%; height: 14px; border-radius: 999px; background: rgba(255, 255, 255, .35); overflow: hidden; }
+  .wait-fill { height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, #1e88e5, #4fc3f7, #0d47a1, #4fc3f7, #1e88e5); background-size: 200% 100%; animation: flow 1.4s linear infinite; transition: width .35s ease; }
+  .wait-pct { margin-top: 8px; font-size: 18px; font-weight: 900; }
+  .img-view { position: fixed; inset: 0; z-index: 3000; background: rgba(0, 0, 0, .92); display: flex; align-items: center; justify-content: center; overflow: hidden; touch-action: none; }
+  .img-view[hidden] { display: none; }
+  .img-view { animation: fade .25s ease both; }
+  .img-view img { max-width: 100%; max-height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; transition: transform .2s ease; touch-action: none; }
+  .img-view-x { position: absolute; top: calc(var(--safe-top) + 12px); right: 12px; width: 42px; height: 42px; border-radius: 50%; border: 2px solid #fff; background: rgba(0, 0, 0, .5); color: #fff; font-size: 26px; cursor: pointer; line-height: 1; }
+  .mp-av {
+    width: 120px;
+    height: 120px;
+    margin: 0 auto;
+    border-radius: 50%;
+    border: 4px solid #fff;
+    background: #dadada center/cover no-repeat;
+    position: relative;
+    overflow: hidden;
+  }
+  .mp-av.empty::before, .mp-av.empty::after { content: ""; position: absolute; left: 50%; transform: translateX(-50%); background: #fff; }
+  .mp-av.empty::before { width: 40px; height: 40px; border-radius: 50%; top: 16px; }
+  .mp-av.empty::after { width: 70px; height: 40px; border-radius: 50% 50% 0 0; bottom: -10px; }
+  .mp-name { margin-top: 14px; font-size: 28px; font-weight: 900; word-break: break-word; text-shadow: 0 3px 0 rgba(0, 40, 90, .25); }
+  .mp-tg { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; font-size: 19px; font-weight: 900; }
+  .mp-tg img { width: 30px; height: 30px; object-fit: contain; border-radius: 50%; }
+
   :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 
   /* ---------- Адаптация под разные экраны ---------- */
@@ -1069,13 +1390,12 @@
     html, .seal, #loader .seal-l, .spinner { animation: none !important; }
     .screen, .lens, .switch::after { transition: none !important; }
   }
+
   /* ---------- Страница события ---------- */
   .event-overlay { position: fixed; inset: 0; z-index: 2000; background: #fff; display: none; }
-  .event-overlay.open { display: block; }
+  .event-overlay.open { display: block; animation: fade .3s ease both; }
   .event-overlay iframe { width: 100%; height: 100%; border: 0; display: block; }
 </style>
-<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js"></script>
 </head>
 <body>
 
@@ -1128,7 +1448,7 @@
 <section class="screen" data-screen="board" aria-label="Доска объявлений">
   <div class="head-row">
     <button class="round-btn" id="writeBtn" type="button" aria-label="Написать объявление">📝</button>
-    <button class="limit-pill hidden" id="limitBtn" type="button" disabled aria-label="Лимит: одно объявление в день">
+    <button class="limit-pill hidden" id="limitBtn" type="button" disabled aria-label="Лимит: 3 объявления в день">
       <span>📝</span>
       <span class="lim-count">1/1</span>
       <span id="limitTime">00:00:00</span>
@@ -1253,27 +1573,40 @@
 
   <!-- Профиль (после входа) -->
   <div id="profileBlock" class="profile hidden">
-    <div class="head-row">
-      <button class="round-btn" id="editBtn" type="button" aria-label="Редактировать профиль">✏️</button>
-    </div>
-    <div class="photo empty" id="photo" role="button" tabindex="0" aria-label="Поменять фото"></div>
     <input type="file" id="fileInput" accept="image/*" class="file-hidden">
-    <div class="p-name" id="pName"></div>
-    <div class="app-line">
-      <img class="app-ico" src="https://i.postimg.cc/50xwDQfv/IMG-5430.png" alt="">
-      <b id="pApp"></b>
-    </div>
-    <div class="app-cap">TulenID</div>
-    <div class="p-row">
-      <img class="tg-ico" src="https://i.postimg.cc/26mY4rrc/IMG-1801.png" alt="">
-      <span>Telegram: <b id="pTg"></b></span>
-      <button class="qbtn help-btn" data-tip="profileTip" type="button" aria-label="Подсказка" aria-expanded="false">?</button>
+    <div class="pv">
+      <div class="photo empty" id="photo" role="button" tabindex="0" aria-label="Поменять фото"></div>
+      <div class="pv-info">
+        <div class="pv-name" id="pName"></div>
+        <div class="pv-tid"><img src="https://i.postimg.cc/50xwDQfv/IMG-5430.png" alt=""><span id="pApp"></span></div>
+        <div class="pv-cap">TulenID</div>
+        <div class="pv-tg">
+          <img src="https://i.postimg.cc/26mY4rrc/IMG-1801.png" alt="">
+          <span id="pTg"></span>
+          <button class="qbtn help-btn" data-tip="profileTip" type="button" aria-label="Подсказка" aria-expanded="false">?</button>
+        </div>
+      </div>
     </div>
     <div class="tip hidden" id="profileTip">Привязанный телеграм нужен для подтверждения входа<div class="tip-foot">Изменить нельзя</div></div>
 
-    <h3 class="block-title" style="margin-top:36px">- НАСТРОЙКИ ПРИЛОЖЕНИЯ -</h3>
+    <div class="bio-box">
+      <div class="bio-title">Описание профиля:</div>
+      <div class="bio-text" id="pBio"></div>
+    </div>
+
+    <button class="prof-btn" id="editBtn" type="button">✏️Настроить профиль</button>
+    <button class="prof-btn" id="promoBtn" type="button" hidden>🎁 Ввести промокод</button>
+
+    <h3 class="block-title" style="margin-top:36px">-НАСТРОЙКИ ПРИЛОЖЕНИЯ-</h3>
     <div class="settings">
       <div class="setting"><button class="switch" id="themeSwitch" role="switch" aria-checked="false" aria-label="Темная тема"></button><span>Темная тема</span></div>
+      <div class="dlevel hidden" id="dlevelBox">
+        <span class="dlevel-tick" style="left:17px" aria-hidden="true"></span>
+        <span class="dlevel-tick" style="left:50%" aria-hidden="true"></span>
+        <span class="dlevel-tick" style="left:calc(100% - 17px)" aria-hidden="true"></span>
+        <input type="range" id="dlevel" min="1" max="3" step="1" value="2" aria-label="Уровень тёмной темы">
+        <div class="dlevel-labels"><span>Затемнённый</span><span>Глубокий синий</span><span>Полноценный черный</span></div>
+      </div>
       <div class="setting"><button class="switch" id="notifSwitch" role="switch" aria-checked="false" aria-label="Уведомления"></button><span>Уведомления</span></div>
     </div>
 
@@ -1292,6 +1625,7 @@
       <button class="tool-btn" id="photoBtn" type="button">📎 Прикрепить Фото</button>
       <button class="tool-btn" id="custBtn" type="button">🎨 Кастомизация</button>
     </div>
+    <div class="fmt-hint">Для форматирования текста выделите нужное слово/слова и выберите что вам нужно в панели под словом🖍️</div>
     <div class="opts-line" id="optsLine"></div>
     <div id="postErr"></div>
     <div class="actions-row">
@@ -1322,13 +1656,18 @@
       <button class="switch" id="noReactSwitch" role="switch" aria-checked="false" aria-label="Отключить реакции"></button>
     </div>
 
+    <div class="toggle-row">
+      <span>Важное объявление (раз в неделю, 24 часа вверху)</span>
+      <button class="switch" id="importantSwitch" role="switch" aria-checked="false" aria-label="Важное объявление"></button>
+    </div>
+
     <button class="btn" id="custDone" type="button">Готово</button>
   </div>
 </div>
 
 <!-- Панель оформления: появляется над выделенным текстом -->
 <div class="sel-bar" id="selBar" role="toolbar" aria-label="Оформление текста">
-  <button class="fmt" type="button" data-cmd="bold" aria-label="Жирный" style="font-weight:900">B</button>
+  <button class="fmt" type="button" data-wrap="b" aria-label="Жирный" style="font-weight:900">B</button>
   <button class="fmt i" type="button" data-cmd="italic" aria-label="Курсив">I</button>
   <button class="fmt u" type="button" data-cmd="underline" aria-label="Подчёркнутый">U</button>
   <button class="fmt s" type="button" data-cmd="strikeThrough" aria-label="Зачёркнутый">S</button>
@@ -1341,15 +1680,19 @@
   <div class="sheet wait-sheet" role="status" aria-live="polite">
     <div class="spinner" aria-hidden="true">⏳</div>
     <div class="wait-text" id="waitText"></div>
+    <div class="wait-bar hidden" id="waitBar"><div class="wait-fill" id="waitFill"></div></div>
+    <div class="wait-pct hidden" id="waitPct">0%</div>
     <div class="phrase hidden" id="waitPhrase"></div>
     <button class="btn ghost" id="waitCancel" type="button">Отмена</button>
   </div>
 </div>
 
-<!-- Редактирование профиля -->
+<!-- Настроить профиль: имя, TulenID, фото, описание -->
 <div class="modal" id="editModal" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="editTitle">
-    <h3 id="editTitle">Редактирование</h3>
+    <h3 id="editTitle">Настроить профиль</h3>
+
+    <button class="btn ghost" id="editPhotoBtn" type="button">📷 Поменять фото</button>
 
     <label class="field-label" for="editName">👤 Имя</label>
     <input type="text" id="editName" maxlength="30" placeholder="Имя">
@@ -1361,7 +1704,12 @@
     <input type="text" id="editApp" maxlength="20" placeholder="TulenID">
     <div class="hint-note">Менять можно раз в 7 дней. Смена подтверждается в Telegram.</div>
 
-    <div class="hint-note" style="margin-top:14px;text-align:center">📷 Фото: нажмите на фото в профиле</div>
+    <label class="field-label" for="editBio">📝 Описание профиля</label>
+    <textarea class="bio-input" id="editBio" maxlength="350" placeholder="Расскажите о себе"></textarea>
+    <div class="bio-count" id="bioCount">0 / 350</div>
+
+    <button class="prof-btn" id="styleBtn" type="button" disabled>⭐️Оформление Профиля⭐️</button>
+    <div class="soon">Появится позже</div>
 
     <div id="editErr"></div>
     <div class="row" style="margin-top:16px">
@@ -1371,6 +1719,107 @@
   </div>
 </div>
 
+<!-- Запрос на уведомления при первом запуске -->
+<div class="modal" id="notifPrompt" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="npTitle" style="text-align:center">
+    <div style="font-size:52px;line-height:1">🔔</div>
+    <h3 id="npTitle" style="margin-top:10px">Разрешить уведомления?</h3>
+    <p class="hint-note" style="font-size:15px">Так вы первыми узнаете о новых объявлениях и событиях.</p>
+    <div class="row" style="margin-top:16px">
+      <button class="btn ghost" id="npLater" type="button">Не сейчас</button>
+      <button class="btn" id="npYes" type="button">Разрешить</button>
+    </div>
+  </div>
+</div>
+
+<!-- Мини-профиль автора объявления -->
+<div class="modal" id="miniProfile" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mpName" style="text-align:center">
+    <div class="mp-av empty" id="mpAv"></div>
+    <div class="mp-name" id="mpName"></div>
+    <div class="mp-tg"><img src="https://i.postimg.cc/26mY4rrc/IMG-1801.png" alt=""><span id="mpTg">—</span></div>
+    <div class="bio-box" style="margin-top:16px">
+      <div class="bio-title">Описание профиля:</div>
+      <div class="bio-text" id="mpBio"></div>
+    </div>
+    <button class="btn ghost" id="mpClose" type="button">Закрыть</button>
+  </div>
+</div>
+
+<!-- Ввод промокода -->
+<div class="modal" id="promoModal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="promoTitle" style="text-align:center">
+    <h3 id="promoTitle">Промокод</h3>
+    <input id="promoInput" type="text" maxlength="40" placeholder="Введите код" autocomplete="off" autocapitalize="characters"
+      style="width:100%;padding:13px;border-radius:14px;border:2.5px solid #000;font:800 18px Nunito,system-ui,sans-serif;text-align:center;text-transform:uppercase;margin:12px 0">
+    <div id="promoErr" style="min-height:22px;font-weight:800;color:#c62828;margin-bottom:8px"></div>
+    <div class="row">
+      <button class="btn ghost" id="promoCancel" type="button">Отмена</button>
+      <button class="btn" id="promoOk" type="button">Активировать</button>
+    </div>
+  </div>
+</div>
+
+<!-- Ваучер -->
+<div class="modal" id="voucherModal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="vchTitle" style="text-align:center">
+    <h3 id="vchTitle"></h3>
+    <div id="vchBody" style="font-weight:800;font-size:17px;margin:10px 0"></div>
+    <button class="btn" id="vchOk" type="button">Отлично</button>
+  </div>
+</div>
+
+<!-- Подтверждение выхода -->
+<div class="modal" id="logoutConfirm" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="lcTitle" style="text-align:center">
+    <h3 id="lcTitle">Вы хотите выйти из аккаунта?</h3>
+    <div class="row" style="margin-top:16px">
+      <button class="btn ghost" id="lcNo" type="button">Нет</button>
+      <button class="btn" id="lcYes" type="button">Да</button>
+    </div>
+  </div>
+</div>
+
+<!-- Кто поставил реакцию -->
+<div class="modal" id="whoModal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="whoTitle" style="text-align:center">
+    <h3 id="whoTitle">Реакция</h3>
+    <div class="who-list" id="whoList"></div>
+    <button class="btn ghost" id="whoClose" type="button">Закрыть</button>
+  </div>
+</div>
+
+<!-- Все реакции -->
+<div class="modal" id="rxMore" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rxMoreTitle" style="text-align:center">
+    <h3 id="rxMoreTitle">Все реакции</h3>
+    <div class="rx-grid" id="rxGrid"></div>
+  </div>
+</div>
+
+<!-- Обсуждение объявления -->
+<div class="cm-overlay" id="cmOv" hidden>
+  <div class="cm-top" id="cmTop"></div>
+  <button class="cm-x" id="cmX" type="button" aria-label="Закрыть обсуждение">×</button>
+  <div class="cm-sheet" id="cmSheet">
+    <div class="cm-handle" id="cmHandle" aria-label="Потяните вверх, чтобы развернуть"><span></span></div>
+    <div class="cm-title">-ОБСУЖДЕНИЕ ОБЪЯВЛЕНИЯ-</div>
+    <div class="cm-list" id="cmList"></div>
+    <div class="cm-prev" id="cmPrev" hidden></div>
+    <div class="cm-bar">
+      <button class="cm-attach" id="cmAttach" type="button" aria-label="Прикрепить фото">📎</button>
+      <input class="cm-input" id="cmText" type="text" maxlength="1000" placeholder="Написать комментарий...">
+      <button class="cm-send" id="cmSend" type="button" aria-label="Отправить">➤</button>
+    </div>
+    <input type="file" id="cmFile" accept="image/*" class="file-hidden">
+  </div>
+</div>
+
+<!-- Просмотр фото объявления -->
+<div class="img-view" id="imgView" hidden>
+  <img id="imgViewImg" alt="">
+  <button class="img-view-x" id="imgViewClose" type="button" aria-label="Закрыть">×</button>
+</div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -1409,6 +1858,26 @@
 </div>
 <script>
 (function () {
+  /* ---------- Проверка версии приложения ----------
+     Новая сборка APK передаёт свою версию в User-Agent: «TulenchikApp/2».
+     Старая сборка (без версии) или версия ниже APP_MIN_VERSION — показываем экран «устарела».
+     Проверка только для приложения (Android WebView), в браузере ничего не блокируется. */
+  const APP_MIN_VERSION = 2;
+  const uaStr = navigator.userAgent;
+  const isAppWebView = /Android/.test(uaStr) && /; wv\)/.test(uaStr);
+  const verMatch = uaStr.match(/TulenchikApp\/(\d+)/);
+  const appVersion = verMatch ? Number(verMatch[1]) : 0;
+  if (isAppWebView && appVersion < APP_MIN_VERSION) {
+    document.documentElement.classList.remove('is-loading');
+    document.body.innerHTML =
+      '<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;' +
+      'padding:28px;text-align:center;background:#3a7cbc;color:#fff;' +
+      'font:900 24px/1.35 Nunito,system-ui,sans-serif;z-index:9999">' +
+      'Данная версия приложения устарела. Пожалуйста, установите новую. Актуальную версию можно найти в группе!' +
+      '</div>';
+    return;
+  }
+
   /* =========================================================
      Адрес сервера (Cloudflare Worker)
      ========================================================= */
@@ -1425,14 +1894,15 @@
   // Cloud Messaging → Web Push certificates → ключ (VAPID)
   const VAPID_KEY = 'BPQ7vlc4Qy7i81z61bwYtLg5OtH6UAvk01AXg24pn8rKqKykvrIKXmIJm2DzVdu1IGOHh3P-BW8bEZSJswq3isc';
   const THEME_KEY = 'tyulenchik.theme';
+  const DLEVEL_KEY = 'tyulenchik.dlevel';
   const TG_ICON = 'https://i.postimg.cc/26mY4rrc/IMG-1801.png';
   const SEAL_ICON = 'https://i.postimg.cc/50xwDQfv/IMG-5430.png';
   const APP_RE = /^[A-Za-z0-9_]{3,20}$/;
   const TG_RE = /^[A-Za-z][A-Za-z0-9_]{4,31}$/;
-  const POLL_MS = 2000;
+  const POLL_MS = 800;
   const WAIT_MS = 190000;
-  const PHRASE_AFTER_MS = 30000;
   const PHRASE_EVERY_MS = 10000;
+  const BIO_MAX = 350;
   const PHRASES = [
     'Это может занять некоторое время…',
     'Сервера долго отвечают…',
@@ -1442,8 +1912,20 @@
     'Проверяем, не уснул ли бот 🤖',
     'Ещё чуть-чуть, тюлени тоже ждут рыбку 🐟',
     'Сервер думает, как и мы…',
+    'Тюлень пошёл за вашими данными 🦭',
+    'Проверяем, на месте ли ваш TulenID 🔎',
+    'Подбираем самые тёплые льдинки ❄️',
+    'Тюленчик нырнул за аккаунтом 🌊',
+    'Почти на месте, ещё пару мгновений…',
+    'Сверяем данные с океаном Telegram 🐠',
+    'Тюлень греет лапки, сервер думает 🔥',
+    'Собираем доску объявлений, не уходите далеко 📋',
+    'Ещё немного, и вы в чате 💬',
+    'Открываем дверцу в тюленячий мир 🚪',
   ];
-  const REACTIONS = ['👍', '👎', '❤️', '🤬', '💩'];
+  const REACTIONS = ['❤️', '😂', '👍', '👎', '🤬'];
+  const REACTIONS_MORE = ['💩', '🥶', '😱', '😨', '🤩', '🥰', '😘', '😎', '🤡', '😭', '🔥', '🖕'];
+  const ALL_REACTIONS = REACTIONS.concat(REACTIONS_MORE);
   // 9 стандартных цветов
   const PALETTE = [
     ['#e53935', 'красный'], ['#fb8c00', 'оранжевый'], ['#fdd835', 'желтый'],
@@ -1497,14 +1979,17 @@
   let limitTimer = null;
   let unseen = 0;
   let currentView = 'reg';
-  let postImage = '';
+  let postImages = [];
   let editingId = null;
   let grant = '';
   let draftOpts = { bubble: '', color: '', silent: false, noReactions: false };
 
   const pad2 = n => String(n).padStart(2, '0');
 
-  /* ---------- Тема ---------- */
+  // Жирный и курсив ставятся тегами <b>/<i>, а не стилями
+  try { document.execCommand('styleWithCSS', false, false); } catch (_) {}
+
+  /* ---------- Тема и уровень тёмной темы ---------- */
   const themeMeta = $('themeMeta');
   function applyTheme(dark) {
     html.setAttribute('data-theme', dark ? 'dark' : 'light');
@@ -1512,6 +1997,8 @@
     const sw = $('themeSwitch');
     sw.classList.toggle('on', dark);
     sw.setAttribute('aria-checked', String(dark));
+    // Слайдер уровня появляется только при включённой тёмной теме
+    $('dlevelBox').classList.toggle('hidden', !dark);
   }
   function isDark() { return html.getAttribute('data-theme') === 'dark'; }
   $('themeSwitch').addEventListener('click', () => {
@@ -1521,6 +2008,21 @@
   });
   try { applyTheme(localStorage.getItem(THEME_KEY) === 'dark'); } catch (_) {}
 
+  // Уровни: 1 — затемнённый, 2 — глубокий синий (по умолчанию), 3 — полностью чёрный
+  function applyDarkLevel(n) {
+    html.setAttribute('data-dlevel', String(n));
+    $('dlevel').value = String(n);
+  }
+  let savedDLevel = 2;
+  try { savedDLevel = Number(localStorage.getItem(DLEVEL_KEY)) || 2; } catch (_) {}
+  if (![1, 2, 3].includes(savedDLevel)) savedDLevel = 2;
+  applyDarkLevel(savedDLevel);
+  // Шаги без промежуточных положений: значение всегда целое 1, 2 или 3
+  $('dlevel').addEventListener('input', e => {
+    const n = Math.min(3, Math.max(1, Math.round(Number(e.target.value))));
+    applyDarkLevel(n);
+    try { localStorage.setItem(DLEVEL_KEY, String(n)); } catch (_) {}
+  });
 
   /* ---------- Страница события (поверх приложения, без адресной строки) ---------- */
   function openEventPage() {
@@ -1547,17 +2049,35 @@
   window.addEventListener('popstate', closeEventPage);
 
   /* ---------- Сеть ---------- */
+  function showOutdated() {
+    if (document.getElementById('outdatedOv')) return;
+    const d = document.createElement('div');
+    d.id = 'outdatedOv';
+    d.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:28px;text-align:center;background:#3a7cbc;color:#fff;font:900 24px/1.35 Nunito,system-ui,sans-serif;z-index:9999';
+    d.textContent = 'Данная версия приложения устарела. Пожалуйста, установите новую. Актуальную версию можно найти в группе!';
+    document.body.append(d);
+  }
+
   async function api(method, path, body, token) {
     const headers = {};
     if (body) headers['Content-Type'] = 'application/json';
     if (token) headers['Authorization'] = 'Bearer ' + token;
-    const res = await fetch(WORKER + path, {
-      method,
-      headers,
-      body: body ? JSON.stringify(body) : undefined,
-    });
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 9000);
+    let res;
+    try {
+      res = await fetch(WORKER + path, {
+        method,
+        headers,
+        body: body ? JSON.stringify(body) : undefined,
+        signal: ctrl.signal,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
     let data = {};
     try { data = await res.json(); } catch (_) {}
+    if (res.status === 426) showOutdated();
     return { ok: res.ok, status: res.status, data };
   }
 
@@ -1576,14 +2096,31 @@
     toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
   }
 
+  // Последние данные профиля сохраняем на телефоне, чтобы сбой сети (например, VPN) не выбрасывал из аккаунта
+  const ME_KEY = 'tyulenchik.me';
+  function cacheMe() { try { localStorage.setItem(ME_KEY, JSON.stringify(me)); } catch (_) {} }
+  function loadCachedMe() { try { return JSON.parse(localStorage.getItem(ME_KEY) || 'null'); } catch (_) { return null; } }
+  function clearCachedMe() { try { localStorage.removeItem(ME_KEY); } catch (_) {} }
+  let meRetry = 0;
+  function scheduleMeRetry() {
+    if (meRetry >= 6) return;
+    meRetry++;
+    setTimeout(async () => { await fetchMe(); refreshProfileUI(); loadBoard(); }, 3000 * meRetry);
+  }
   async function fetchMe() {
     const token = getToken();
-    if (!token) { me = null; return; }
+    if (!token) { me = null; clearCachedMe(); return; }
     try {
       const r = await api('GET', '/me', null, token);
-      if (r.ok) me = r.data.user;
-      else { if (r.status === 401) clearToken(); me = null; }
-    } catch (_) { me = null; }
+      if (r.ok) { me = r.data.user; meRetry = 0; cacheMe(); return; }
+      if (r.status === 401) { clearToken(); clearCachedMe(); me = null; return; }
+      // Другая ошибка сервера: оставляем сохранённые данные
+      if (!me) me = loadCachedMe();
+    } catch (_) {
+      // Нет связи: не выходим из аккаунта, показываем сохранённые данные и пробуем снова
+      if (!me) me = loadCachedMe();
+      scheduleMeRetry();
+    }
   }
 
   /* ---------- Ожидание ответа Telegram (с надписями через 30 секунд) ---------- */
@@ -1606,42 +2143,59 @@
 
   function showWait(text) {
     $('waitText').textContent = text;
+    $('waitBar').classList.add('hidden');
+    $('waitPct').classList.add('hidden');
     if (!$('waitOverlay').hidden) return; // уже ждём: только меняем текст
-    $('waitPhrase').classList.add('hidden');
     $('waitOverlay').hidden = false;
-    clearTimeout(phraseDelay);
+    lastPhrase = -1;
+    nextPhrase();
     clearInterval(phraseTick);
-    phraseDelay = setTimeout(() => {
-      nextPhrase();
-      phraseTick = setInterval(nextPhrase, PHRASE_EVERY_MS);
-    }, PHRASE_AFTER_MS);
+    phraseTick = setInterval(nextPhrase, PHRASE_EVERY_MS);
   }
 
   function hideWait() {
     $('waitOverlay').hidden = true;
-    clearTimeout(phraseDelay);
     clearInterval(phraseTick);
+    $('waitBar').classList.add('hidden');
+    $('waitPct').classList.add('hidden');
     cancelWait = null;
   }
 
-  $('waitCancel').addEventListener('click', () => { if (cancelWait) cancelWait('cancelled'); });
+  // Шкала прогресса на этапе «Вход осуществляется...»
+  function setWaitProgress(p) {
+    const v = Math.max(0, Math.min(100, Math.round(p)));
+    $('waitFill').style.width = v + '%';
+    $('waitPct').textContent = v + '%';
+    $('waitBar').classList.remove('hidden');
+    $('waitPct').classList.remove('hidden');
+  }
 
+  $('waitCancel').addEventListener('click', () => { if (cancelWait) cancelWait(); });
+
+  // Ждём подтверждения в Telegram: первая проверка сразу, дальше каждые POLL_MS
   function waitForConfirm(id) {
     return new Promise(resolve => {
       const started = Date.now();
-      const timer = setInterval(async () => {
+      let done = false;
+      let timer = null;
+      const finish = result => {
+        if (done) return;
+        done = true;
+        clearInterval(timer);
+        cancelWait = null;
+        resolve(result);
+      };
+      const check = async () => {
+        if (done) return;
         if (Date.now() - started > WAIT_MS) return finish({ status: 'expired' });
         try {
           const r = await api('GET', '/status?id=' + encodeURIComponent(id));
           if (r.ok && r.data.status !== 'pending') finish(r.data);
         } catch (_) {}
-      }, POLL_MS);
-      function finish(result) {
-        clearInterval(timer);
-        cancelWait = null;
-        resolve(result);
-      }
-      cancelWait = status => finish({ status });
+      };
+      timer = setInterval(check, POLL_MS);
+      check();
+      cancelWait = () => finish({ status: 'cancelled' });
     });
   }
 
@@ -1659,7 +2213,7 @@
   }
 
   const fontsReady = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
-  const hardTimeout = new Promise(res => setTimeout(res, 9000));
+  const hardTimeout = new Promise(res => setTimeout(res, 4000));
   const minDelay = new Promise(res => setTimeout(res, 700));
   const ldFill = $('ldFill');
   const ldPct = $('ldPct');
@@ -1693,6 +2247,8 @@
     setTimeout(() => { loader.style.display = 'none'; }, 700);
     refreshProfileUI();
     fitViewport();
+    // Сразу после запуска предлагаем разрешить уведомления
+    setTimeout(() => { if (shouldAskNotifications()) $('notifPrompt').hidden = false; }, 1200);
   });
 
   /* ---------- Шкала ---------- */
@@ -1834,9 +2390,13 @@
   /* ---------- Доска ---------- */
   const feed = $('feed');
 
+  const MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+  // Время по Саратову (UTC+4). Год показываем только если он не текущий.
   function fmtDate(ts) {
-    const d = new Date(ts);
-    return `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${String(d.getFullYear()).slice(-2)}, ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+    const d = new Date(ts + 4 * 3600000);
+    const nowS = new Date(Date.now() + 4 * 3600000);
+    const yearPart = d.getUTCFullYear() === nowS.getUTCFullYear() ? '' : ' ' + d.getUTCFullYear();
+    return `${d.getUTCDate()} ${MONTHS_GEN[d.getUTCMonth()]}${yearPart} в ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
   }
 
   function updateBadge() {
@@ -1902,6 +2462,44 @@
   });
   boardScreen.addEventListener('scroll', updateJump, { passive: true });
 
+  // Потянуть ленту вниз от самого верха — обновить объявления
+  const atBoardTop = () => boardScreen.scrollTop <= 0;
+  const pullHint = document.createElement('div');
+  pullHint.className = 'pull-hint hidden';
+  document.body.append(pullHint);
+  let pullY = null;
+  let pullDist = 0;
+  boardScreen.addEventListener('touchstart', e => {
+    pullY = atBoardTop() ? e.touches[0].clientY : null;
+    pullDist = 0;
+  }, { passive: true });
+  boardScreen.addEventListener('touchmove', e => {
+    if (pullY === null) return;
+    pullDist = e.touches[0].clientY - pullY;
+    if (pullDist > 12) {
+      pullHint.textContent = pullDist > 40 ? 'Отпустите, чтобы обновить' : 'Потяните вниз, чтобы обновить';
+      pullHint.classList.remove('hidden');
+    } else {
+      pullHint.classList.add('hidden');
+    }
+  }, { passive: true });
+  boardScreen.addEventListener('touchend', async () => {
+    const go = pullY !== null && pullDist > 40 && atBoardTop();
+    pullY = null;
+    pullDist = 0;
+    if (!go) { pullHint.classList.add('hidden'); return; }
+    pullHint.innerHTML = '<span class="spin-ic">⟳</span> Обновляем...';
+    pullHint.classList.remove('hidden');
+    try { await refreshBoard(); } finally { pullHint.classList.add('hidden'); }
+  }, { passive: true });
+  async function refreshBoard() {
+    const before = new Set(posts.map(p => p.id));
+    await loadBoard();
+    const fresh = posts.filter(p => !before.has(p.id)).length;
+    await markSeen();
+    toast(fresh ? `Новые объявления: ${fresh}` : 'Новых объявлений пока нет');
+  }
+
   function applyOpts(bub, tx, opts) {
     if (!opts) return;
     if (opts.bubble) {
@@ -1932,9 +2530,10 @@
       const av = document.createElement('div');
       av.className = 'avatar' + (p.avatar ? '' : ' empty');
       if (p.avatar) av.style.backgroundImage = `url("${p.avatar}")`;
+      av.addEventListener('click', () => openMiniProfile(p));
 
       const bub = document.createElement('div');
-      bub.className = 'bubble';
+      bub.className = 'bubble' + (p.important ? ' important' : '');
 
       const meta = document.createElement('div');
       meta.className = 'meta';
@@ -1951,13 +2550,15 @@
       tx.innerHTML = sanitize(p.text);
 
       bub.append(meta, tx);
-      if (p.image && p.image.startsWith('data:image/')) {
+      (p.images || []).forEach(src => {
+        if (!src || !src.startsWith('data:image/')) return;
         const img = document.createElement('img');
         img.className = 'post-img';
         img.alt = '';
-        img.src = p.image;
+        img.src = src;
+        img.addEventListener('click', e => { e.stopPropagation(); openImageViewer(src); });
         bub.append(img);
-      }
+      });
       const views = document.createElement('div');
       views.className = 'views';
       views.textContent = `👁 ${p.views || 0}`;
@@ -1969,8 +2570,10 @@
       const noReact = !!(p.opts && p.opts.noReactions);
       const rx = document.createElement('div');
       rx.className = 'reactions';
+      const list = document.createElement('div');
+      list.className = 'rx-list';
       if (!noReact) {
-        REACTIONS.forEach(emo => {
+        ALL_REACTIONS.forEach(emo => {
           if (!(p.reactions && p.reactions[emo])) return;
           const mine = !!(p.mine && p.mine.includes(emo));
           const chip = document.createElement('button');
@@ -1983,8 +2586,19 @@
           const c = document.createElement('span');
           c.textContent = p.reactions[emo];
           chip.append(e, c);
-          chip.addEventListener('click', () => { if (mine) react(p.id, emo); });
-          rx.append(chip);
+          // Нажатие: поставить свою или убрать свою. Долгое нажатие: кто поставил.
+          let rxLong = false;
+          chip.addEventListener('pointerdown', () => {
+            rxLong = false;
+            clearTimeout(chip._t);
+            chip._t = setTimeout(() => { rxLong = true; openReactors(p.id, emo); }, 450);
+          });
+          ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => chip.addEventListener(ev, () => clearTimeout(chip._t)));
+          chip.addEventListener('click', () => {
+            if (rxLong) { rxLong = false; return; }
+            react(p.id, emo);
+          });
+          list.append(chip);
         });
       }
 
@@ -2002,9 +2616,24 @@
         del.textContent = '🗑️ Удалить';
         del.addEventListener('click', () => removePost(p));
         wrap.append(edit, del);
-        rx.append(wrap);
+        list.append(wrap);
       }
 
+      // Кнопка обсуждения справа от реакций: при нажатии реакций не сдвигается
+      const cmBtn = document.createElement('button');
+      cmBtn.type = 'button';
+      cmBtn.className = 'cm-btn';
+      cmBtn.setAttribute('aria-label', 'Комментарии');
+      const cmIc = document.createElement('span');
+      cmIc.className = 'cm-ic';
+      cmIc.textContent = '💬';
+      const cmN = document.createElement('span');
+      cmN.className = 'cm-n';
+      cmN.textContent = p.cmCount || 0;
+      cmBtn.append(cmIc, cmN);
+      cmBtn.addEventListener('click', () => openComments(p, art));
+      rx.prepend(list);
+      rx.append(cmBtn);
       if (!noReact) bindPress(bub, p);
       art.append(row, rx);
       feed.append(art);
@@ -2027,6 +2656,7 @@
     pill.classList.toggle('hidden', !blocked);
     clearInterval(limitTimer);
     if (!blocked) return;
+    document.querySelector('#limitBtn .lim-count').textContent = limit.used + '/' + limit.max;
 
     const update = () => {
       const left = Math.max(0, limit.resetAt - Date.now());
@@ -2085,7 +2715,70 @@
     });
     picker.append(b);
   });
+  const rxMoreBtn = document.createElement('button');
+  rxMoreBtn.type = 'button';
+  rxMoreBtn.className = 'rx-more';
+  rxMoreBtn.textContent = '⋯';
+  rxMoreBtn.setAttribute('aria-label', 'Все реакции');
+  rxMoreBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    const id = picker.dataset.postId;
+    hidePicker();
+    if (id) openRxMore(id);
+  });
+  picker.append(rxMoreBtn);
   document.body.append(picker);
+
+  // Кто поставил реакцию (ава и имя), фон блюрится
+  async function openReactors(id, emo) {
+    $('whoTitle').textContent = 'Реакция ' + emo;
+    const box = $('whoList');
+    box.textContent = '';
+    const loading = document.createElement('p');
+    loading.textContent = 'Загрузка...';
+    box.append(loading);
+    $('whoModal').hidden = false;
+    const r = await api('POST', '/board/reactors', { id, emoji: emo });
+    box.textContent = '';
+    const users = (r.ok && r.data.users) || [];
+    if (!users.length) {
+      const e = document.createElement('p');
+      e.textContent = 'Пока никто';
+      box.append(e);
+      return;
+    }
+    users.forEach(u => {
+      const row = document.createElement('div');
+      row.className = 'who-row';
+      const av = document.createElement('div');
+      av.className = 'who-av';
+      if (u.avatar) av.style.backgroundImage = `url("${u.avatar}")`;
+      const nm = document.createElement('span');
+      nm.textContent = u.name;
+      row.append(av, nm);
+      box.append(row);
+    });
+  }
+  $('whoClose').addEventListener('click', () => { $('whoModal').hidden = true; });
+  $('whoModal').addEventListener('click', e => { if (e.target === $('whoModal')) $('whoModal').hidden = true; });
+
+  // Полный список реакций
+  function openRxMore(id) {
+    const p = posts.find(x => x.id === id);
+    const mine = (p && p.mine) || [];
+    const grid = $('rxGrid');
+    grid.textContent = '';
+    ALL_REACTIONS.forEach(emo => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = emo;
+      if (mine.includes(emo)) b.classList.add('sel');
+      b.addEventListener('click', () => { $('rxMore').hidden = true; chooseReaction(id, emo); });
+      grid.append(b);
+    });
+    $('rxMore').hidden = false;
+  }
+  $('rxMore').addEventListener('click', e => { if (e.target === $('rxMore')) $('rxMore').hidden = true; });
 
   function hidePicker() { picker.classList.add('hidden'); }
 
@@ -2154,6 +2847,284 @@
     }
   }
 
+  /* ---------- Просмотр фото объявления (щипок, перетаскивание, двойное нажатие) ---------- */
+  const ivState = { scale: 1, x: 0, y: 0, pts: new Map(), startDist: 0, startScale: 1, lastTap: 0 };
+  const ivImg = $('imgViewImg');
+  function ivApply() { ivImg.style.transform = `translate(${ivState.x}px, ${ivState.y}px) scale(${ivState.scale})`; }
+  function ivReset() { ivState.scale = 1; ivState.x = 0; ivState.y = 0; ivState.pts.clear(); ivApply(); }
+  function openImageViewer(src) { ivImg.src = src; ivReset(); $('imgView').hidden = false; }
+  function closeImageViewer() { $('imgView').hidden = true; ivImg.src = ''; }
+  $('imgViewClose').addEventListener('click', closeImageViewer);
+  $('imgView').addEventListener('click', e => { if (e.target === $('imgView')) closeImageViewer(); });
+  function ivDist() {
+    const [a, b] = [...ivState.pts.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y) || 1;
+  }
+  ivImg.addEventListener('pointerdown', e => {
+    ivState.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    ivImg.setPointerCapture(e.pointerId);
+    if (ivState.pts.size === 2) { ivState.startDist = ivDist(); ivState.startScale = ivState.scale; }
+  });
+  ivImg.addEventListener('pointermove', e => {
+    if (!ivState.pts.has(e.pointerId)) return;
+    const prev = ivState.pts.get(e.pointerId);
+    ivState.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ivState.pts.size === 2) {
+      ivState.scale = Math.min(5, Math.max(1, ivState.startScale * ivDist() / ivState.startDist));
+    } else if (ivState.scale > 1) {
+      ivState.x += e.clientX - prev.x;
+      ivState.y += e.clientY - prev.y;
+    }
+    ivApply();
+  });
+  function ivUp(e) {
+    const wasSingle = ivState.pts.size === 1;
+    ivState.pts.delete(e.pointerId);
+    if (wasSingle && ivState.pts.size === 0) {
+      const now = Date.now();
+      if (now - ivState.lastTap < 300) {
+        ivState.scale = ivState.scale > 1 ? 1 : 2.5;
+        ivState.x = 0;
+        ivState.y = 0;
+      }
+      ivState.lastTap = now;
+    }
+    if (ivState.scale <= 1) { ivState.scale = 1; ivState.x = 0; ivState.y = 0; }
+    ivApply();
+  }
+  ivImg.addEventListener('pointerup', ivUp);
+  ivImg.addEventListener('pointercancel', ivUp);
+
+  /* ---------- Обсуждение объявления ---------- */
+  let cmPostId = null;
+  let cmImage = '';
+  let cmDrag = null;
+
+  function setCmFull(full) {
+    $('cmSheet').classList.toggle('full', full);
+    $('cmTop').classList.toggle('hidden', full);
+    $('cmX').classList.toggle('hidden', full);
+  }
+  let cmCloseTimer = null;
+  function closeComments() {
+    const ov = $('cmOv');
+    if (ov.hidden || ov.classList.contains('closing')) return;
+    cmPostId = null;
+    ov.classList.add('closing');
+    clearTimeout(cmCloseTimer);
+    cmCloseTimer = setTimeout(() => {
+      ov.hidden = true;
+      ov.classList.remove('closing');
+    }, 260);
+  }
+  function openComments(p, art) {
+    cmPostId = p.id;
+    const top = $('cmTop');
+    top.textContent = '';
+    const src = art.querySelector('.post-row');
+    if (src) top.append(src.cloneNode(true));
+    setCmFull(false);
+    clearTimeout(cmCloseTimer);
+    const ov = $('cmOv');
+    ov.hidden = false;
+    ov.classList.add('closing');   // стартовое положение: лист внизу, фон прозрачный
+    void ov.offsetWidth;           // перерисовка, чтобы переход сработал
+    ov.classList.remove('closing');
+    $('cmList').textContent = '';
+    loadComments();
+  }
+  async function loadComments() {
+    const id = cmPostId;
+    const r = await api('POST', '/board/comments', { id }, getToken());
+    if (id !== cmPostId) return;
+    if (!r.ok) {
+      const d = document.createElement('p');
+      d.className = 'cm-empty';
+      d.textContent = 'Не удалось загрузить комментарии';
+      $('cmList').textContent = '';
+      $('cmList').append(d);
+      return;
+    }
+    renderComments(r.data.comments || []);
+    setCmCount(id, r.data.count || 0);
+  }
+  function setCmCount(id, n) {
+    const p = posts.find(x => x.id === id);
+    if (p) p.cmCount = n;
+    const el = feed.querySelector(`[data-id="${id}"] .cm-n`);
+    if (el) el.textContent = n;
+  }
+  function renderComments(list) {
+    const box = $('cmList');
+    box.textContent = '';
+    if (!list.length) {
+      const e = document.createElement('p');
+      e.className = 'cm-empty';
+      e.textContent = 'Пока нет комментариев. Будьте первым!';
+      box.append(e);
+      return;
+    }
+    list.forEach(c => {
+      const row = document.createElement('div');
+      row.className = 'cm-row' + (c.own ? ' own' : '');
+      if (!c.own) {
+        const av = document.createElement('div');
+        av.className = 'cm-av';
+        if (c.avatar) av.style.backgroundImage = `url("${c.avatar}")`;
+        row.append(av);
+      }
+      const bub = document.createElement('div');
+      bub.className = 'cm-bub';
+      const meta = document.createElement('div');
+      meta.className = 'cm-meta';
+      const au = document.createElement('span');
+      au.textContent = c.author;
+      const dt = document.createElement('span');
+      dt.textContent = fmtDate(c.date);
+      meta.append(au, dt);
+      bub.append(meta);
+      if (c.text) {
+        const t = document.createElement('div');
+        t.className = 'cm-text';
+        t.textContent = c.text;
+        bub.append(t);
+      }
+      if (c.image && c.image.startsWith('data:image/')) {
+        const im = document.createElement('img');
+        im.className = 'cm-img';
+        im.alt = '';
+        im.src = c.image;
+        im.addEventListener('click', () => openImageViewer(c.image));
+        bub.append(im);
+      }
+      if (c.own) {
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'act del';
+        del.style.marginTop = '6px';
+        del.textContent = '🗑️ Удалить';
+        del.addEventListener('click', () => deleteComment(c.id));
+        bub.append(del);
+      }
+      row.append(bub);
+      box.append(row);
+    });
+    box.scrollTop = box.scrollHeight;
+  }
+  function renderCmPrev() {
+    const box = $('cmPrev');
+    box.textContent = '';
+    box.hidden = !cmImage;
+    if (!cmImage) return;
+    const im = document.createElement('img');
+    im.src = cmImage;
+    im.alt = '';
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.textContent = '×';
+    x.setAttribute('aria-label', 'Убрать фото');
+    x.addEventListener('click', () => { cmImage = ''; renderCmPrev(); });
+    box.append(im, x);
+  }
+  async function sendComment() {
+    const text = $('cmText').value.trim();
+    if (!text && !cmImage) return;
+    if (!getToken() || !me) return toast('Войдите в аккаунт, чтобы комментировать');
+    const id = cmPostId;
+    $('cmSend').disabled = true;
+    const r = await api('POST', '/board/comment', { id, text, image: cmImage }, getToken());
+    $('cmSend').disabled = false;
+    if (!r.ok) return toast(r.data.error || 'Не получилось отправить');
+    if (id !== cmPostId) return;
+    $('cmText').value = '';
+    cmImage = '';
+    renderCmPrev();
+    renderComments(r.data.comments || []);
+    setCmCount(id, r.data.count || 0);
+  }
+  async function deleteComment(cid) {
+    if (!window.confirm('Удалить комментарий?')) return;
+    const id = cmPostId;
+    const r = await api('POST', '/board/comment/delete', { id, cid }, getToken());
+    if (!r.ok) return toast(r.data.error || 'Не получилось удалить');
+    if (id !== cmPostId) return;
+    renderComments(r.data.comments || []);
+    setCmCount(id, r.data.count || 0);
+  }
+  $('cmSend').addEventListener('click', sendComment);
+  $('cmText').addEventListener('keydown', e => { if (e.key === 'Enter') sendComment(); });
+  $('cmAttach').addEventListener('click', () => $('cmFile').click());
+  $('cmFile').addEventListener('change', () => {
+    const f = $('cmFile').files[0];
+    $('cmFile').value = '';
+    resizeImage(f, data => { cmImage = data; renderCmPrev(); });
+  });
+  // Язычок: тянем вверх — полный экран; вниз — вернуть 60%; сильно вниз (в обычном режиме) — закрыть
+  $('cmHandle').addEventListener('pointerdown', e => {
+    cmDrag = { y: e.clientY, full: $('cmSheet').classList.contains('full'), noClose: false };
+    $('cmHandle').setPointerCapture(e.pointerId);
+  });
+  $('cmHandle').addEventListener('pointermove', e => {
+    if (!cmDrag) return;
+    const dy = cmDrag.y - e.clientY; // больше нуля — тянем вверх
+    if (!cmDrag.full && dy > 30) {
+      setCmFull(true);
+      cmDrag = { y: e.clientY, full: true, noClose: true };
+    } else if (cmDrag.full && dy < -40) {
+      setCmFull(false);
+      cmDrag = { y: e.clientY, full: false, noClose: true };
+    } else if (!cmDrag.full && !cmDrag.noClose && dy < -70) {
+      cmDrag = null;
+      closeComments();
+    }
+  });
+  const endCmDrag = () => { cmDrag = null; };
+  $('cmHandle').addEventListener('pointerup', endCmDrag);
+  $('cmHandle').addEventListener('pointercancel', endCmDrag);
+  // Нажатие на верхнюю часть (пост) закрывает обсуждение
+  // Закрыть можно крестиком или нажатием по пустой области сверху (не по посту)
+  $('cmTop').addEventListener('click', e => { if (e.target === $('cmTop')) closeComments(); });
+  $('cmX').addEventListener('click', closeComments);
+
+  /* ---------- Плавное закрытие окон: при скрытии окно сперва плавно исчезает ---------- */
+  document.querySelectorAll('.modal, .img-view').forEach(el => {
+    let t = null;
+    new MutationObserver(() => {
+      if (el.dataset.self) { delete el.dataset.self; return; }
+      if (el.hidden) {
+        if (el.dataset.leaving) return;
+        el.dataset.leaving = '1';
+        el.dataset.self = '1';
+        el.hidden = false;
+        el.classList.add('closing');
+        t = setTimeout(() => {
+          el.dataset.self = '1';
+          el.hidden = true;
+          el.classList.remove('closing');
+          delete el.dataset.leaving;
+        }, 220);
+      } else if (el.dataset.leaving) {
+        clearTimeout(t);
+        delete el.dataset.leaving;
+        el.classList.remove('closing');
+      }
+    }).observe(el, { attributes: true, attributeFilter: ['hidden'] });
+  });
+
+  /* ---------- Мини-профиль автора ---------- */
+  function openMiniProfile(p) {
+    const av = $('mpAv');
+    av.classList.toggle('empty', !p.avatar);
+    av.style.backgroundImage = p.avatar ? `url("${p.avatar}")` : '';
+    $('mpName').textContent = p.author || 'Аноним';
+    const tg = (p.authorTg || '').replace(/^@/, '');
+    $('mpTg').textContent = tg ? '@' + tg : '—';
+    $('mpBio').textContent = p.authorBio || '';
+    $('miniProfile').hidden = false;
+  }
+  $('mpClose').addEventListener('click', () => { $('miniProfile').hidden = true; });
+  $('miniProfile').addEventListener('click', e => { if (e.target === $('miniProfile')) $('miniProfile').hidden = true; });
+
   /* ---------- Окно объявления ---------- */
   const modal = $('modal');
   const editor = $('editor');
@@ -2186,28 +3157,30 @@
   function renderPostImage() {
     const wrap = $('postImgWrap');
     wrap.textContent = '';
-    if (!postImage) return;
-    const box = document.createElement('div');
-    box.className = 'img-preview';
-    const img = document.createElement('img');
-    img.src = postImage;
-    img.alt = '';
-    const x = document.createElement('button');
-    x.type = 'button';
-    x.className = 'x';
-    x.textContent = '×';
-    x.setAttribute('aria-label', 'Убрать фото');
-    x.addEventListener('click', () => { postImage = ''; renderPostImage(); });
-    box.append(img, x);
-    wrap.append(box);
+    postImages.forEach((src, idx) => {
+      const box = document.createElement('div');
+      box.className = 'img-preview';
+      const img = document.createElement('img');
+      img.src = src;
+      img.alt = '';
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'x';
+      x.textContent = '×';
+      x.setAttribute('aria-label', 'Убрать фото');
+      x.addEventListener('click', () => { postImages.splice(idx, 1); renderPostImage(); });
+      box.append(img, x);
+      wrap.append(box);
+    });
+    $('photoBtn').disabled = postImages.length >= 3;
   }
-
   function renderOptsLine() {
     const parts = [];
     if (draftOpts.bubble) parts.push('цвет сообщения');
     if (draftOpts.color) parts.push('цвет текста');
     if (draftOpts.silent) parts.push('бесшумно');
     if (draftOpts.noReactions) parts.push('реакции отключены');
+    if (draftOpts.important) parts.push('важное');
     $('optsLine').textContent = parts.length ? 'Оформление: ' + parts.join(', ') : '';
   }
 
@@ -2216,10 +3189,11 @@
     $('sheetTitle').textContent = p ? 'Изменить объявление' : 'Новое объявление';
     $('saveBtn').textContent = p ? 'Сохранить' : 'Опубликовать';
     editor.innerHTML = p ? sanitize(p.text) : '';
-    postImage = p && p.image ? p.image : '';
+    postImages = p && p.images ? p.images.slice(0, 3) : (p && p.image ? [p.image] : []);
     draftOpts = p && p.opts
       ? { bubble: p.opts.bubble || '', color: p.opts.color || '', silent: !!p.opts.silent, noReactions: !!p.opts.noReactions }
       : { bubble: '', color: '', silent: false, noReactions: false };
+    draftOpts.important = false;
     renderPostImage();
     renderOptsLine();
     err('postErr', '');
@@ -2253,8 +3227,11 @@
     const bh = selBar.offsetHeight;
     let left = rect.left + rect.width / 2 - bw / 2;
     left = Math.max(8, Math.min(window.innerWidth - bw - 8, left));
-    let top = rect.top - bh - 8;
-    if (top < 8) top = rect.bottom + 8;
+    // Всегда под выделенным словом; у края видимой части экрана — прижимаем, а не переносим наверх
+    const vv = window.visualViewport;
+    const bottomLimit = vv ? vv.offsetTop + vv.height : window.innerHeight;
+    let top = rect.bottom + 6;
+    if (top + bh > bottomLimit - 8) top = Math.max(8, bottomLimit - bh - 8);
     selBar.style.left = left + 'px';
     selBar.style.top = top + 'px';
   }
@@ -2302,8 +3279,9 @@
   $('postFile').addEventListener('change', () => {
     const f = $('postFile').files[0];
     $('postFile').value = '';
+    if (postImages.length >= 3) return toast('Можно добавить не больше 3 фото');
     resizeImage(f, data => {
-      postImage = data;
+      postImages.push(data);
       renderPostImage();
     });
   });
@@ -2339,11 +3317,17 @@
     buildSwatches('swText', 'color');
     setSwitch('silentSwitch', draftOpts.silent);
     setSwitch('noReactSwitch', draftOpts.noReactions);
+    setSwitch('importantSwitch', !!draftOpts.important);
     $('custModal').hidden = false;
   });
   $('silentSwitch').addEventListener('click', () => {
     draftOpts.silent = !draftOpts.silent;
     setSwitch('silentSwitch', draftOpts.silent);
+    renderOptsLine();
+  });
+  $('importantSwitch').addEventListener('click', () => {
+    draftOpts.important = !draftOpts.important;
+    setSwitch('importantSwitch', draftOpts.important);
     renderOptsLine();
   });
   $('noReactSwitch').addEventListener('click', () => {
@@ -2357,11 +3341,11 @@
   /* ---------- Публикация ---------- */
   $('saveBtn').addEventListener('click', async () => {
     const text = sanitize(editor.innerHTML);
-    if (!plainLength(text) && !postImage) return err('postErr', '✏️ Напишите текст или добавьте фото');
+    if (!plainLength(text) && !postImages.length) return err('postErr', '✏️ Напишите текст или добавьте фото');
     if (plainLength(text) > 2000) return err('postErr', '✏️ Текст слишком длинный');
 
     if (!editingId && limit && limit.used >= limit.max) {
-      return err('postErr', '⏳ Сегодня уже было опубликовано объявление. Следующее можно завтра');
+      return err('postErr', '⏳ Сегодня уже опубликовано 3 объявления. Следующие можно завтра');
     }
 
     $('saveBtn').disabled = true;
@@ -2369,8 +3353,8 @@
     try {
       const path = editingId ? '/board/edit' : '/board';
       const body = editingId
-        ? { id: editingId, text, image: postImage, opts: draftOpts }
-        : { text, image: postImage, opts: draftOpts };
+        ? { id: editingId, text, images: postImages, opts: draftOpts }
+        : { text, images: postImages, opts: draftOpts };
       const r = await api('POST', path, body, getToken());
       if (r.ok) {
         posts = r.data.posts;
@@ -2401,11 +3385,69 @@
     $('pName').textContent = u.name;
     $('pApp').textContent = u.app;
     $('pTg').textContent = u.tg ? '@' + u.tg : '—';
+    $('pBio').textContent = u.bio || '';
     $('photo').classList.toggle('empty', !u.avatar);
     $('photo').style.backgroundImage = u.avatar ? `url("${u.avatar}")` : '';
   }
 
+  function showVoucher(title, lines) {
+    $('vchTitle').textContent = title;
+    const box = $('vchBody');
+    box.textContent = '';
+    lines.forEach(t => {
+      const p = document.createElement('p');
+      p.textContent = t;
+      box.append(p);
+    });
+    $('voucherModal').hidden = false;
+  }
+  $('vchOk').addEventListener('click', () => { $('voucherModal').hidden = true; });
+
+  // Ввод промокода в приложении
+  $('promoBtn').addEventListener('click', () => {
+    if (!getToken() || !me) return toast('Сначала войдите в аккаунт');
+    $('promoInput').value = '';
+    $('promoErr').textContent = '';
+    $('promoModal').hidden = false;
+    setTimeout(() => $('promoInput').focus(), 50);
+  });
+  $('promoCancel').addEventListener('click', () => { $('promoModal').hidden = true; });
+  $('promoModal').addEventListener('click', e => { if (e.target === $('promoModal')) $('promoModal').hidden = true; });
+  $('promoOk').addEventListener('click', async () => {
+    const code = $('promoInput').value.trim().toUpperCase();
+    if (!code) { $('promoErr').textContent = 'Введите код'; return; }
+    $('promoOk').disabled = true;
+    try {
+      const r = await api('POST', '/promo/redeem', { code }, getToken());
+      if (r.ok) {
+        $('promoModal').hidden = true;
+        showVoucher('Ваучер успешно использован!',
+          ['Начислено: ' + r.data.rewards.map(x => `${x.name}: ${x.amount}`).join(', ')]);
+      } else {
+        $('promoErr').textContent = r.data.error || 'Не получилось активировать код';
+      }
+    } catch (_) {
+      $('promoErr').textContent = 'Нет связи с сервером. Попробуйте позже';
+    } finally {
+      $('promoOk').disabled = false;
+    }
+  });
+  $('voucherModal').addEventListener('click', e => { if (e.target === $('voucherModal')) $('voucherModal').hidden = true; });
+
+  // Показ кнопки промокода включается на сервере (админка), без обновления приложения
+  let configLoaded = false;
+  async function loadConfig() {
+    try {
+      const r = await fetch(WORKER + '/config');
+      const d = await r.json();
+      $('promoBtn').hidden = !d.promoBtn;
+    } catch (_) {
+      $('promoBtn').hidden = true;
+    }
+  }
+
   function refreshProfileUI() {
+    if (!configLoaded) { configLoaded = true; loadConfig(); }
     if (me) {
       $('authBlock').classList.add('hidden');
       $('profileBlock').classList.remove('hidden');
@@ -2419,15 +3461,32 @@
     updateBadge();
   }
 
-  function handleResult(res, errId, expiredText) {
+  // Вход после подтверждения: показываем «Вход осуществляется...» и шкалу с процентами
+  async function afterLogin(res) {
+    setToken(res.token);
+    me = res.user || me;
+    cacheMe();
+    $('waitText').textContent = '⏳ Вход осуществляется...';
+    setWaitProgress(10);
+    await fetchMe();
+    setWaitProgress(45);
+    refreshProfileUI();
+    setWaitProgress(70);
+    await loadBoard();
+    setWaitProgress(95);
+    await new Promise(r => setTimeout(r, 250));
+    setWaitProgress(100);
+    await new Promise(r => setTimeout(r, 250));
+    hideWait();
+    toast('Вы вошли ✅');
+  }
+
+  async function handleResult(res, errId, expiredText) {
     if (res.status === 'yes' && res.token) {
-      setToken(res.token);
-      me = res.user || null;
-      refreshProfileUI();
-      if (!me) fetchMe().then(refreshProfileUI);
-      loadBoard();
+      await afterLogin(res);
       return;
     }
+    hideWait();
     if (res.status === 'no') err(errId, '🚫 Отменено в Telegram');
     else if (res.status === 'expired') err(errId, expiredText);
   }
@@ -2557,10 +3616,9 @@
         }
         return;
       }
-      showWait('⏳ Подтвердите создание аккаунта в Telegram');
+      showWait('⏳ Ожидаем вашего подтверждения в Telegram');
       const res = await waitForConfirm(start.data.id);
-      hideWait();
-      handleResult(res, 'regErr', '⏳ Время вышло, нажмите «Отправить» ещё раз');
+      await handleResult(res, 'regErr', '⏳ Время вышло, нажмите «Отправить» ещё раз');
     } catch (_) {
       hideWait();
       err('regErr', '📡 Нет связи с сервером, попробуйте позже');
@@ -2588,10 +3646,9 @@
         }
         return;
       }
-      showWait('⏳ Подтвердите вход в Telegram');
+      showWait('⏳ Ожидаем вашего подтверждения в Telegram');
       const res = await waitForConfirm(start.data.id);
-      hideWait();
-      handleResult(res, 'loginErr', '⏳ Время вышло, войдите снова');
+      await handleResult(res, 'loginErr', '⏳ Время вышло, войдите снова');
     } catch (_) {
       hideWait();
       err('loginErr', '📡 Нет связи с сервером, попробуйте позже');
@@ -2674,7 +3731,7 @@
     }
   });
 
-  /* ---------- Профиль: фото, редактирование, выход ---------- */
+  /* ---------- Профиль: фото, описание, выход ---------- */
   async function saveProfile(fields) {
     const r = await api('POST', '/profile', fields, getToken());
     if (r.ok) { me = r.data.user; renderProfile(me); loadBoard(); return { ok: true }; }
@@ -2682,31 +3739,46 @@
     return { ok: false, msg: r.data.error || 'Не удалось сохранить' };
   }
 
-  $('logoutBtn').addEventListener('click', () => {
+  function doLogout() {
     clearToken();
+    clearCachedMe();
     me = null;
     limit = null;
     unseen = 0;
     showView('reg');
     refreshProfileUI();
-  });
+  }
+  $('logoutBtn').addEventListener('click', () => { $('logoutConfirm').hidden = false; });
+  $('lcNo').addEventListener('click', () => { $('logoutConfirm').hidden = true; });
+  $('lcYes').addEventListener('click', () => { $('logoutConfirm').hidden = true; doLogout(); });
+  $('logoutConfirm').addEventListener('click', e => { if (e.target === $('logoutConfirm')) $('logoutConfirm').hidden = true; });
 
-  $('photo').addEventListener('click', () => $('fileInput').click());
-  $('photo').addEventListener('keydown', e => { if (e.key === 'Enter') $('fileInput').click(); });
+  // Фото меняется из профиля и из окна «Настроить профиль»
+  function pickAvatar() { $('fileInput').click(); }
+  $('editPhotoBtn').addEventListener('click', pickAvatar);
   $('fileInput').addEventListener('change', () => {
     const f = $('fileInput').files[0];
     $('fileInput').value = '';
     toSquareDataUrl(f, async data => {
       const res = await saveProfile({ avatar: data });
       if (!res.ok) toast(res.msg);
+      else toast('✅ Фото сохранено');
     });
   });
 
-  // Редактирование: имя меняется сразу; новый TulenID — только после подтверждения в боте
+  /* ---------- Настроить профиль ---------- */
+  function updateBioCount() {
+    const n = $('editBio').value.length;
+    $('bioCount').textContent = n + ' / ' + BIO_MAX;
+  }
+  $('editBio').addEventListener('input', updateBioCount);
+
   $('editBtn').addEventListener('click', () => {
     if (!me) return;
     $('editName').value = me.name;
     $('editApp').value = me.app;
+    $('editBio').value = me.bio || '';
+    updateBioCount();
     err('editErr', '');
     $('editModal').hidden = false;
   });
@@ -2716,6 +3788,7 @@
   $('editSave').addEventListener('click', async () => {
     const name = $('editName').value.trim();
     const app = $('editApp').value.trim();
+    const bio = $('editBio').value.slice(0, BIO_MAX);
     if (!name) return err('editErr', '✏️ Напишите имя');
     if (app !== me.app && !APP_RE.test(app)) return err('editErr', '🏷️ TulenID: 3–20 символов, латиница, цифры или _');
 
@@ -2726,9 +3799,14 @@
         if (!res.ok) return err('editErr', '⚠️ ' + res.msg);
       }
 
+      if ((me.bio || '') !== bio) {
+        const res = await saveProfile({ bio });
+        if (!res.ok) return err('editErr', '⚠️ ' + res.msg);
+      }
+
       if (app === me.app) {
         $('editModal').hidden = true;
-        if (name !== me.name) toast('✅ Сохранено');
+        toast('✅ Сохранено');
         return;
       }
 
@@ -2739,7 +3817,7 @@
       }
 
       $('editModal').hidden = true;
-      showWait('⏳ Подтвердите смену TulenID в Telegram');
+      showWait('⏳ Ожидаем вашего подтверждения в Telegram');
       const res = await waitForConfirm(r.data.id);
       hideWait();
       if (res.status === 'yes') {
@@ -2770,7 +3848,12 @@
   /* ---------- Старт ---------- */
   showView('reg');
   // Бейдж «!» обновляется сам, пока открыто приложение
-  setInterval(() => { if (getToken() && me && current !== 1) loadBoard(); }, 60000);
+  // Новые объявления подтягиваются сами каждые 30 секунд, в том числе когда открыта доска
+  setInterval(async () => {
+    if (!getToken() || !me) return;
+    await loadBoard();
+    if (current === 1) await markSeen();
+  }, 30000);
 
   /* ---------- Уведомления (Firebase Cloud Messaging) ---------- */
   const NOTIF_KEY = 'tyulenchik.notif';
@@ -2812,16 +3895,113 @@
     notifSwitch.setAttribute('aria-checked', String(on));
   }
 
+  // Можно ли вообще показать уведомления на этом устройстве
+  function notifSupported() {
+    if (nativePush) return true;
+    if (typeof Notification === 'undefined' || !('serviceWorker' in navigator)) return false;
+    if (isIOSDevice && !isStandaloneApp) return false;
+    return true;
+  }
+  // Спрашиваем, если разрешение ещё не решено
+  function shouldAskNotifications() {
+    if (!notifSupported()) return false;
+    if (nativePush) return !nativePush.hasPermission();
+    return Notification.permission === 'default';
+  }
+
+  // Включение уведомлений: запрашиваем разрешение, регистрируем устройство на сервере
+  async function turnOnNotifications(silent) {
+    if (isIOSDevice && !isStandaloneApp) {
+      if (!silent) toast('Сначала добавьте сайт на экран «Домой», потом включите уведомления');
+      return false;
+    }
+    if (!nativePush && !fbMessaging) {
+      if (!silent) toast('Уведомления пока не настроены');
+      return false;
+    }
+    try {
+      const perm = nativePush ? await nativePermission() : await Notification.requestPermission();
+      if (perm !== 'granted') {
+        if (!silent) toast('Разрешите уведомления в настройках телефона');
+        return false;
+      }
+      const token = nativePush
+        ? await nativeToken()
+        : await fbMessaging.getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: swRegistration });
+      if (!token) throw new Error('no token');
+      const r = await api('POST', '/push/subscribe', { token });
+      if (!r.ok) throw new Error('subscribe failed');
+      try {
+        localStorage.setItem(NOTIF_KEY, 'on');
+        localStorage.setItem(PUSH_TOKEN_KEY, token);
+      } catch (_) {}
+      setNotifSwitch(true);
+      if (!silent) toast('🔔 Уведомления включены');
+      return true;
+    } catch (e) {
+      if (!silent) toast('Не получилось включить уведомления');
+      return false;
+    }
+  }
+
+  async function turnOffNotifications() {
+    try {
+      const token = localStorage.getItem(PUSH_TOKEN_KEY);
+      if (token) await api('POST', '/push/unsubscribe', { token });
+      localStorage.removeItem(NOTIF_KEY);
+      localStorage.removeItem(PUSH_TOKEN_KEY);
+    } catch (_) {}
+    setNotifSwitch(false);
+  }
+
+  // Переключатель в профиле: включает или выключает уведомления
+  notifSwitch.addEventListener('click', async () => {
+    const wantOn = !notifSwitch.classList.contains('on');
+    if (!wantOn) { await turnOffNotifications(); return; }
+    const ok = await turnOnNotifications(false);
+    setNotifSwitch(ok);
+  });
+
+  // Окно «Разрешить уведомления?»: кнопка «Разрешить» сразу включает уведомления
+  $('npYes').addEventListener('click', async () => {
+    $('notifPrompt').hidden = true;
+    await turnOnNotifications(false);
+  });
+  $('npLater').addEventListener('click', () => { $('notifPrompt').hidden = true; });
+
+  // Firebase грузим только когда он нужен (не при каждом запуске)
+  function loadFirebase() {
+    return new Promise(resolve => {
+      if (typeof firebase !== 'undefined') return resolve(true);
+      const add = src => new Promise(r => {
+        const sc = document.createElement('script');
+        sc.src = src;
+        sc.onload = () => r(true);
+        sc.onerror = () => r(false);
+        document.head.appendChild(sc);
+      });
+      const timer = setTimeout(() => resolve(false), 8000);
+      add('https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js')
+        .then(ok => ok && add('https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js'))
+        .then(ok => { clearTimeout(timer); resolve(!!ok); });
+    });
+  }
+
   async function initPush() {
     if (nativePush) {
       let savedN = false;
       try { savedN = localStorage.getItem(NOTIF_KEY) === 'on'; } catch (_) {}
-      const on = savedN && nativePush.hasPermission();
-      setNotifSwitch(on);
-      if (on) refreshNativeToken();
+      const granted = nativePush.hasPermission();
+      setNotifSwitch(savedN && granted);
+      if (granted) {
+        // Разрешение уже дано: регистрируем устройство и включаем уведомления автоматически
+        if (savedN) refreshNativeToken();
+        else turnOnNotifications(true);
+      }
       return;
     }
-    if (!('serviceWorker' in navigator) || typeof firebase === 'undefined' || typeof Notification === 'undefined') return;
+    if (!('serviceWorker' in navigator) || typeof Notification === 'undefined') return;
+    if (!(await loadFirebase())) return;
     if (String(FIREBASE_CONFIG.apiKey).startsWith('ВСТАВЬТЕ')) return;
     try {
       if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
@@ -2831,55 +4011,14 @@
         const n = p.notification || {};
         toast(`🔔 ${n.title || 'Чат Тюленчика'}: ${n.body || ''}`);
       });
-      let saved = false;
-      try { saved = localStorage.getItem(NOTIF_KEY) === 'on'; } catch (_) {}
-      setNotifSwitch(saved && Notification.permission === 'granted');
-    } catch (_) {}
-  }
-
-  async function disablePush() {
-    try {
-      const token = localStorage.getItem(PUSH_TOKEN_KEY);
-      if (token) await api('POST', '/push/unsubscribe', { token });
-      localStorage.removeItem(NOTIF_KEY);
-      localStorage.removeItem(PUSH_TOKEN_KEY);
-    } catch (_) {}
-  }
-
-  notifSwitch.addEventListener('click', async () => {
-    const wantOn = !notifSwitch.classList.contains('on');
-    if (!wantOn) {
-      await disablePush();
-      setNotifSwitch(false);
-      return;
-    }
-    if (isIOSDevice && !isStandaloneApp) {
-      setNotifSwitch(false);
-      return toast('Сначала добавьте сайт на экран «Домой», потом включите уведомления');
-    }
-    if (!nativePush && !fbMessaging) {
-      setNotifSwitch(false);
-      return toast('Уведомления пока не настроены');
-    }
-    try {
-      const perm = nativePush ? await nativePermission() : await Notification.requestPermission();
-      if (perm !== 'granted') {
+      if (Notification.permission === 'granted') {
+        // Разрешение уже дано: включаем уведомления автоматически, без лишних окон
+        await turnOnNotifications(true);
+      } else {
         setNotifSwitch(false);
-        return toast('Разрешите уведомления в настройках телефона');
       }
-      const token = nativePush ? await nativeToken() : await fbMessaging.getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: swRegistration });
-      if (!token) throw new Error('no token');
-      const r = await api('POST', '/push/subscribe', { token });
-      if (!r.ok) throw new Error('subscribe failed');
-      localStorage.setItem(NOTIF_KEY, 'on');
-      localStorage.setItem(PUSH_TOKEN_KEY, token);
-      setNotifSwitch(true);
-      toast('🔔 Уведомления включены');
-    } catch (e) {
-      setNotifSwitch(false);
-      toast('Не получилось включить уведомления' + (nativePush && e && e.message ? ' (' + e.message + ')' : ''));
-    }
-  });
+    } catch (_) {}
+  }
 
   initPush();
 })();
