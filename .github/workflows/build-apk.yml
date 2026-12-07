@@ -86,8 +86,8 @@ jobs:
                   applicationId "com.tulenchika.app"
                   minSdk 24
                   targetSdk 34
-                  versionCode 1
-                  versionName "1.0"
+                  versionCode 2
+                  versionName "2.0"
               }
               signingConfigs {
                   release {
@@ -303,6 +303,7 @@ jobs:
                   root.setOrientation(LinearLayout.VERTICAL);
                   webView = new WebView(this);
                   WebSettings s = webView.getSettings();
+                  s.setUserAgentString(s.getUserAgentString() + " TulenchikApp/2");
                   s.setJavaScriptEnabled(true);
                   s.setDomStorageEnabled(true);
                   s.setAllowFileAccess(false);
@@ -369,6 +370,7 @@ jobs:
                   setContentView(root);
                   webView.loadUrl(url);
               }
+
 
               public boolean hasNotifPermission() {
                   if (Build.VERSION.SDK_INT < 33) return true;
