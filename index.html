@@ -527,6 +527,7 @@
   .cm-title { flex: 0 0 auto; text-align: center; font-weight: 900; font-size: 19px; margin: 2px 0 8px; text-shadow: 0 3px 0 rgba(0, 40, 90, .25); }
   .cm-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 4px 2px 8px; scrollbar-width: none; }
   .cm-list::-webkit-scrollbar { display: none; }
+  .cm-row.pending { opacity: .6; }
   .cm-empty { text-align: center; font-weight: 800; opacity: .9; margin-top: 20px; }
   .cm-row { display: flex; align-items: flex-end; gap: 8px; }
   .cm-row.own { justify-content: flex-end; }
@@ -2107,13 +2108,26 @@
     meRetry++;
     setTimeout(async () => { await fetchMe(); refreshProfileUI(); loadBoard(); }, 3000 * meRetry);
   }
+  // Сессия на сервере может появиться с задержкой (хранилище обновляется не мгновенно),
+  // поэтому вход сбрасываем только после нескольких «нет сессии» подряд.
+  let auth401 = 0;
   async function fetchMe() {
     const token = getToken();
     if (!token) { me = null; clearCachedMe(); return; }
     try {
       const r = await api('GET', '/me', null, token);
-      if (r.ok) { me = r.data.user; meRetry = 0; cacheMe(); return; }
-      if (r.status === 401) { clearToken(); clearCachedMe(); me = null; return; }
+      if (r.ok) { me = r.data.user; meRetry = 0; auth401 = 0; cacheMe(); return; }
+      if (r.status === 401) {
+        auth401++;
+        if (auth401 < 4) {
+          if (!me) me = loadCachedMe();
+          setTimeout(async () => { await fetchMe(); refreshProfileUI(); loadBoard(); }, 3000 * auth401);
+          return;
+        }
+        auth401 = 0;
+        clearToken(); clearCachedMe(); me = null;
+        return;
+      }
       // Другая ошибка сервера: оставляем сохранённые данные
       if (!me) me = loadCachedMe();
     } catch (_) {
@@ -2404,18 +2418,35 @@
     $('boardBadge').classList.toggle('hidden', !show);
   }
 
+  let boardRetry = 0;
   async function loadBoard() {
     try {
       const r = await api('GET', '/board', null, getToken());
       if (r.ok) {
-        posts = r.data.posts || [];
+        const got = r.data.posts || [];
+        // Пустой ответ сразу после изменений — возможно, данные ещё не обновились: повторим
+        if (!got.length && posts.length && boardRetry < 3) {
+          boardRetry++;
+          setTimeout(loadBoard, 2500 * boardRetry);
+          return;
+        }
+        boardRetry = 0;
+        posts = got;
         limit = r.data.limit || null;
         unseen = r.data.unseen || 0;
         renderFeed();
         renderLimit();
         updateBadge();
+      } else if (boardRetry < 3) {
+        boardRetry++;
+        setTimeout(loadBoard, 2500 * boardRetry);
       }
-    } catch (_) {}
+    } catch (_) {
+      if (boardRetry < 3) {
+        boardRetry++;
+        setTimeout(loadBoard, 2500 * boardRetry);
+      }
+    }
   }
 
   // Доска открыта: отмечаем объявления просмотренными
@@ -2954,6 +2985,52 @@
     const el = feed.querySelector(`[data-id="${id}"] .cm-n`);
     if (el) el.textContent = n;
   }
+  // Одна строка комментария (используется и при отправке, чтобы показать сразу)
+  function cmRow(c) {
+    const row = document.createElement('div');
+    row.className = 'cm-row' + (c.own ? ' own' : '') + (c.pending ? ' pending' : '');
+    if (!c.own) {
+      const av = document.createElement('div');
+      av.className = 'cm-av';
+      if (c.avatar) av.style.backgroundImage = `url("${c.avatar}")`;
+      row.append(av);
+    }
+    const bub = document.createElement('div');
+    bub.className = 'cm-bub';
+    const meta = document.createElement('div');
+    meta.className = 'cm-meta';
+    const au = document.createElement('span');
+    au.textContent = c.author;
+    const dt = document.createElement('span');
+    dt.textContent = c.pending ? 'отправляется…' : fmtDate(c.date);
+    meta.append(au, dt);
+    bub.append(meta);
+    if (c.text) {
+      const t = document.createElement('div');
+      t.className = 'cm-text';
+      t.textContent = c.text;
+      bub.append(t);
+    }
+    if (c.image && c.image.startsWith('data:image/')) {
+      const im = document.createElement('img');
+      im.className = 'cm-img';
+      im.alt = '';
+      im.src = c.image;
+      im.addEventListener('click', () => openImageViewer(c.image));
+      bub.append(im);
+    }
+    if (c.own && !c.pending) {
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'act del';
+      del.style.marginTop = '6px';
+      del.textContent = '🗑️ Удалить';
+      del.addEventListener('click', () => deleteComment(c.id, row));
+      bub.append(del);
+    }
+    row.append(bub);
+    return row;
+  }
   function renderComments(list) {
     const box = $('cmList');
     box.textContent = '';
@@ -2964,51 +3041,7 @@
       box.append(e);
       return;
     }
-    list.forEach(c => {
-      const row = document.createElement('div');
-      row.className = 'cm-row' + (c.own ? ' own' : '');
-      if (!c.own) {
-        const av = document.createElement('div');
-        av.className = 'cm-av';
-        if (c.avatar) av.style.backgroundImage = `url("${c.avatar}")`;
-        row.append(av);
-      }
-      const bub = document.createElement('div');
-      bub.className = 'cm-bub';
-      const meta = document.createElement('div');
-      meta.className = 'cm-meta';
-      const au = document.createElement('span');
-      au.textContent = c.author;
-      const dt = document.createElement('span');
-      dt.textContent = fmtDate(c.date);
-      meta.append(au, dt);
-      bub.append(meta);
-      if (c.text) {
-        const t = document.createElement('div');
-        t.className = 'cm-text';
-        t.textContent = c.text;
-        bub.append(t);
-      }
-      if (c.image && c.image.startsWith('data:image/')) {
-        const im = document.createElement('img');
-        im.className = 'cm-img';
-        im.alt = '';
-        im.src = c.image;
-        im.addEventListener('click', () => openImageViewer(c.image));
-        bub.append(im);
-      }
-      if (c.own) {
-        const del = document.createElement('button');
-        del.type = 'button';
-        del.className = 'act del';
-        del.style.marginTop = '6px';
-        del.textContent = '🗑️ Удалить';
-        del.addEventListener('click', () => deleteComment(c.id));
-        bub.append(del);
-      }
-      row.append(bub);
-      box.append(row);
-    });
+    list.forEach(c => box.append(cmRow(c)));
     box.scrollTop = box.scrollHeight;
   }
   function renderCmPrev() {
@@ -3026,29 +3059,49 @@
     x.addEventListener('click', () => { cmImage = ''; renderCmPrev(); });
     box.append(im, x);
   }
+  // Комментарий появляется сразу, а сервер подтверждает его в фоне
   async function sendComment() {
     const text = $('cmText').value.trim();
     if (!text && !cmImage) return;
     if (!getToken() || !me) return toast('Войдите в аккаунт, чтобы комментировать');
     const id = cmPostId;
-    $('cmSend').disabled = true;
-    const r = await api('POST', '/board/comment', { id, text, image: cmImage }, getToken());
-    $('cmSend').disabled = false;
-    if (!r.ok) return toast(r.data.error || 'Не получилось отправить');
-    if (id !== cmPostId) return;
+    const sentImage = cmImage;
+    const box = $('cmList');
+    const empty = box.querySelector('.cm-empty');
+    if (empty) empty.remove();
+    const row = cmRow({ own: true, pending: true, author: me.name, avatar: me.avatar || '', text, image: sentImage, date: Date.now() });
+    box.append(row);
+    box.scrollTop = box.scrollHeight;
     $('cmText').value = '';
     cmImage = '';
     renderCmPrev();
-    renderComments(r.data.comments || []);
-    setCmCount(id, r.data.count || 0);
+    const before = (posts.find(x => x.id === id) || {}).cmCount || 0;
+    setCmCount(id, before + 1);
+    const r = await api('POST', '/board/comment', { id, text, image: sentImage }, getToken());
+    if (!r.ok) {
+      row.remove();
+      setCmCount(id, before);
+      if (id === cmPostId) {
+        $('cmText').value = text;
+        cmImage = sentImage;
+        renderCmPrev();
+      }
+      return toast(r.data.error || 'Не получилось отправить');
+    }
+    row.replaceWith(cmRow(r.data.comment));
+    setCmCount(id, r.data.count || before + 1);
   }
-  async function deleteComment(cid) {
+  async function deleteComment(cid, row) {
     if (!window.confirm('Удалить комментарий?')) return;
     const id = cmPostId;
+    row.style.opacity = '.5';
     const r = await api('POST', '/board/comment/delete', { id, cid }, getToken());
-    if (!r.ok) return toast(r.data.error || 'Не получилось удалить');
-    if (id !== cmPostId) return;
-    renderComments(r.data.comments || []);
+    if (!r.ok) {
+      row.style.opacity = '';
+      return toast(r.data.error || 'Не получилось удалить');
+    }
+    row.remove();
+    if (!$('cmList').querySelector('.cm-row')) renderComments([]);
     setCmCount(id, r.data.count || 0);
   }
   $('cmSend').addEventListener('click', sendComment);
